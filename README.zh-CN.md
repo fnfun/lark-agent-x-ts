@@ -48,8 +48,8 @@ x64 目标用的是 Bun 的 `baseline` 构建（不要求 AVX2，老 CPU 与转�
 | `lark listen --agent`（或 `bun run agent`） | 常驻：收消息并接本地 coding agent 自动回复；消息里的飞书 / Lark 文档链接会用你的权限读出来放进提示词（最多 3 篇，每篇截到 8000 字） |
 | `lark messages <chat_id>` | 读本地消息记录（`--anchor` 只看话题，空串只看主会话） |
 | `lark history <chat_id>` | 拉历史消息（`--save` 入库；`--since` / `--until` 按时间范围取最新的 `--count` 条，如 `--since 2h`、`--since 2026-10-01`；`--order desc` 新的在前，`--reactions` 同时列出表情回复） |
-| `lark get <msg_id...>` | 按 id 取消息（可跨会话；`--save` 入库，`--json`） |
-| `lark thread <root_id>` | 拉取一个话题：根消息加最近的回复（`--count`、`--save`、`--json`） |
+| `lark get <msg_id...>` | 按 id 取消息（可跨会话；也可以给消息链接 `applink…/client/message/link/open?token=…`；`--save` 入库，`--json`） |
+| `lark thread <root_id>` | 拉取一个话题：根消息加最近的回复（也可以给分享的话题或话题里某条消息的消息链接；`--count`、`--save`、`--json`） |
 | `lark download <msg_id> -o <路径>` | 下载消息里的图片/文件（本地没有该消息时向服务端取）；富文本消息的 `-o` 是目录，里面嵌的图片全部下载到这里 |
 | `lark folder <msg_id>` | 列出文件夹消息里的文件，或压缩包文件消息（zip 等，由服务端解压）里的内容；`--path a/b` 只列子文件夹，`-r` 连同各级子文件夹，`--json`；其中的文件用 `lark download <msg_id> --key <key> --chat <chat_id>` 下载 |
 | `lark api <类型名> '<json>'` | 调任意网关接口（类型名见 `assets/cmd_map.json`） |

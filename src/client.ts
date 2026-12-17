@@ -1417,6 +1417,23 @@ export class LarkClient {
   }
 
   /**
+   * The messages a message link points to (what `messageLink`, "Copy message link" and sharing a
+   * thread produce), in the link's order; empty when the account cannot see them.
+   */
+  async messageLinkIds(url: string): Promise<string[]> {
+    const token = messageLinkToken(url);
+    if (!token) throw new Error(`不是消息链接: ${url}`);
+    // Both fields are required on the server (proto2) and proto3 drops empty strings. The web client
+    // passes the token of the chat's link preview as previewToken; a link outside a chat has none,
+    // and the server accepts any non-empty value.
+    const resp = await this.api('messages.PullMessageLinkMessagesRequest', {
+      messageLinkUrl: token,
+      previewToken: token,
+    });
+    return (((resp.link ?? {}) as Dict).entityIds as unknown[] | undefined)?.map(String) ?? [];
+  }
+
+  /**
    * The current account's self chat (Lark allows messaging yourself); the server creates it if it
    * does not exist.
    */
@@ -2636,6 +2653,7 @@ const METHOD_PERMISSIONS: {
   removeFromFeedGroup: 'tags.edit',
   directChat: 'search',
   messageLink: 'message-link',
+  messageLinkIds: 'get',
   selfChat: 'self-chat',
   getUserName: 'users',
   userNames: 'users',
@@ -2679,3 +2697,14 @@ const METHOD_PERMISSIONS: {
   historyRange: 'history',
   pullHistory: 'history',
 };
+
+/** The token of a message link (`https://applink.<domain>/client/message/link/open?token=...`), else null. */
+export function messageLinkToken(value: string): string | null {
+  let url: URL;
+  try {
+    url = new URL(value);
+  } catch {
+    return null;
+  }
+  return url.pathname === '/client/message/link/open' ? url.searchParams.get('token') : null;
+}

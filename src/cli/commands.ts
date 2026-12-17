@@ -12,6 +12,7 @@ import {
   type ChatSummary,
   LarkClient,
   type MessageReactions,
+  messageLinkToken,
   type SenderType,
   type SendOptions,
   type UserProfile,
@@ -1594,17 +1595,17 @@ const chatList: Command = {
 
 const getCmd: Command = {
   name: 'get',
-  help: '按消息 id 取消息(可跨会话;引用回复的原文、链接里的消息都能取)',
+  help: '按消息 id 取消息(可跨会话;引用回复的原文、链接里的消息都能取);也可以给消息链接(applink …/message/link/open?token=…,含分享的话题)',
   access: 'get',
-  positionals: [{ name: 'message_ids', nargs: '+' }],
+  positionals: [{ name: 'message_ids', nargs: '+', help: '消息 id 或消息链接' }],
   options: [
     { name: 'save', kind: 'flag', help: '同时写入本地库' },
     NAMES_OPTION,
     { name: 'json', kind: 'flag' },
   ],
   async run(a) {
-    const ids = a.message_ids as string[];
     const c = await client();
+    const ids = await expandMessageLinks(c, a.message_ids as string[]);
     const msgs = await c.getMessages(ids);
     await saveAll(msgs, Boolean(a.save));
     printMessages(msgs, Boolean(a.json), await senderNames(c, msgs, Boolean(a.names)));
@@ -1614,11 +1615,28 @@ const getCmd: Command = {
   },
 };
 
+/** Message ids as given, with each message link replaced by the ids of the messages it points to. */
+async function expandMessageLinks(c: LarkClient, values: string[]): Promise<string[]> {
+  const ids: string[] = [];
+  for (const value of values)
+    ids.push(...(messageLinkToken(value) ? await c.messageLinkIds(value) : [value]));
+  return ids;
+}
+
+/** A thread's root message id: as given, or that of the message a link points to (its thread's root when it is a reply). */
+async function threadRoot(c: LarkClient, value: string): Promise<string> {
+  if (!messageLinkToken(value)) return value;
+  const [linked] = await c.getMessages((await c.messageLinkIds(value)).slice(0, 1));
+  return linked ? linked.root_id || linked.msg_id : value;
+}
+
 const thread: Command = {
   name: 'thread',
   help: '拉取一个话题:根消息加最近的回复',
   access: 'thread',
-  positionals: [{ name: 'root_id', help: '话题根消息 id(即消息的 anchor)' }],
+  positionals: [
+    { name: 'root_id', help: '话题根消息 id(即消息的 anchor),或话题、话题里某条消息的消息链接' },
+  ],
   options: [
     { name: 'count', kind: 'int', default: 50, help: '最多取多少条回复' },
     { name: 'save', kind: 'flag', help: '同时写入本地库' },
@@ -1627,7 +1645,7 @@ const thread: Command = {
   ],
   async run(a) {
     const c = await client();
-    const msgs = await c.threadMessages(String(a.root_id), Number(a.count));
+    const msgs = await c.threadMessages(await threadRoot(c, String(a.root_id)), Number(a.count));
     if (!msgs.length) {
       err(`找不到话题根消息: ${a.root_id}`);
       return 1;
