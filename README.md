@@ -48,8 +48,8 @@ Put `dist/lark` on your PATH and you're done. `lark --version` prints the versio
 | `lark listen --agent` (or `bun run agent`) | Long-running: receive messages and hand them to a local coding agent for automatic replies; Feishu / Lark document links in a message are read with your access and put into the prompt (at most 3, each cut to 8,000 characters) |
 | `lark messages <chat_id>` | Read message records from the local database (`--anchor` shows only a thread; an empty string shows only the main chat) |
 | `lark history <chat_id>` | Fetch message history (`--save` saves to the local database; `--since` / `--until` fetch the latest `--count` messages in a time range, e.g. `--since 2h`, `--since 2026-10-01`; `--order desc` lists newest first, `--reactions` adds each message's reactions) |
-| `lark get <msg_id...>` | Fetch messages by id (across chats; `--save` saves to the local database, `--json`) |
-| `lark thread <root_id>` | Fetch a thread: the root message plus the latest replies (`--count`, `--save`, `--json`) |
+| `lark get <msg_id...>` | Fetch messages by id (across chats; also takes message links, `applink…/client/message/link/open?token=…`; `--save` saves to the local database, `--json`) |
+| `lark thread <root_id>` | Fetch a thread: the root message plus the latest replies (also takes the message link of a shared thread or of a message in it; `--count`, `--save`, `--json`) |
 | `lark download <msg_id> -o <path>` | Download the image/file in a message (fetched from the server if the message isn't in the local database); for a rich-text message `-o` is a directory and every embedded image goes there |
 | `lark folder <msg_id>` | List the files in a folder message, or in an archive file message (zip etc., unpacked by the server); `--path a/b` lists a subfolder, `-r` everything below, `--json`; a file inside downloads with `lark download <msg_id> --key <key> --chat <chat_id>` |
 | `lark api <type_name> '<json>'` | Call any gateway API (type names are listed in `assets/cmd_map.json`) |

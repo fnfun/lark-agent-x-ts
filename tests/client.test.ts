@@ -6,11 +6,29 @@ import { CookieJar, HttpError, NetworkError, raiseForStatus, request } from '../
 import { type Dict, toDict } from '../src/proto/dict.js';
 import { protoType } from '../src/proto/registry.js';
 import fixtures from './fixtures/parity.json';
+import { strictRequest } from './helpers.js';
 
 const newClient = (): LarkClient =>
   new (LarkClient as unknown as new (auth: LarkAuth) => LarkClient)({ userId: 'me' } as LarkAuth);
 
 describe('网关客户端', () => {
+  test('消息链接还原成消息 id：服务端两个字段都必填，proto3 会丢掉空串，所以都要非空', async () => {
+    const c = newClient();
+    const sent: Dict[] = [];
+    c.api = async (type, data) => {
+      expect(type).toBe('messages.PullMessageLinkMessagesRequest');
+      strictRequest(String(type), data as Dict);
+      sent.push(data as Dict);
+      return { link: { entityIds: [7719521728619089673n, 7719521728619089674n] } };
+    };
+    const url =
+      'https://applink.larksuite.com/client/message/link/open?token=AmsD7RQfgE8Say%2BLC6X%3D';
+    expect(await c.messageLinkIds(url)).toEqual(['7719521728619089673', '7719521728619089674']);
+    expect(sent[0]?.messageLinkUrl).toBe('AmsD7RQfgE8Say+LC6X=');
+    expect(sent[0]?.previewToken).toBeTruthy();
+    await expect(c.messageLinkIds('7719521728619089673')).rejects.toThrow();
+  });
+
   test('标已读：主会话按 position、话题回复按话题推进，话题请求用根消息 position 作 maxPosition', async () => {
     const c = newClient();
     const calls: [string, Dict][] = [];
