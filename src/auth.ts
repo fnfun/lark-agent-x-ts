@@ -2,7 +2,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { credentialsPath, loadConfig } from './config.js';
-import { CookieJar, request, USER_AGENT } from './http.js';
+import { CookieJar, NetworkError, request, USER_AGENT } from './http.js';
 import { getLogger } from './log.js';
 import { PyFloat, pyDumps } from './pyjson.js';
 import { getRegion, type Region, urls, webOrigin } from './region.js';
@@ -91,9 +91,12 @@ export class LarkAuth {
     this.appKey = '';
     this.webAppId = '';
     this.userId = '';
-    const result = await this.validate(true);
-    this.save();
-    return result;
+    try {
+      return await this.validate(true);
+    } finally {
+      // Also when the check could not reach the server: the login itself went through
+      this.save();
+    }
   }
 
   async importCookieString(cookieStr: string, region?: Region): Promise<string> {
@@ -112,27 +115,19 @@ export class LarkAuth {
 
   /**
    * Online validation: valid if a long-lived connection ticket can be obtained. With fetchProfile,
-   * also fills in user_id, app_key and web_app_id.
+   * also fills in user_id, app_key and web_app_id. Throws NetworkError when the login server cannot
+   * be reached, which says nothing about the credentials.
    */
   async validate(fetchProfile = false): Promise<[boolean, string]> {
     if (!this.hasCredentials) return [false, '无凭证,请先 larkx-cli auth import'];
     if (!this.deviceId) this.deviceId = this.cookies.passport_web_did ?? '';
-    try {
-      const res = await request(urls.ticket(this.region), {
-        params: { local_device_id: this.deviceId },
-        cookies: this.cookies,
-        timeoutMs: 10_000,
-      });
-      const j = (await res.json()) as Record<string, unknown>;
-      if (!j.ticket) {
-        const reason = String(j.message ?? JSON.stringify(j));
-        return [
-          false,
-          `会话已被服务端注销(凭证保存于 ${ageHours(this.savedAt)}h 前): ${reason}\n请重新登录: larkx-cli auth qr 或 larkx-cli auth import`,
-        ];
-      }
-    } catch (err) {
-      return [false, `ticket 探针网络异常(先检查网络,不一定是凭证问题): ${(err as Error).message}`];
+    const j = await this.probeTicket();
+    if (!j.ticket) {
+      const reason = String(j.message ?? JSON.stringify(j));
+      return [
+        false,
+        `会话已被服务端注销(凭证保存于 ${ageHours(this.savedAt)}h 前): ${reason}\n请重新登录: larkx-cli auth qr 或 larkx-cli auth import`,
+      ];
     }
     if (fetchProfile) await this.fetchProfile();
     return [true, `有效(user_id=${this.userId || '?'}, 已保存 ${ageHours(this.savedAt)}h)`];
@@ -195,16 +190,46 @@ export class LarkAuth {
     return msg;
   }
 
-  /** Long-lived connection ticket; failing to get one means the credentials are no longer valid. */
+  /**
+   * Long-lived connection ticket. Throws AuthExpired when the server refuses to issue one, and
+   * NetworkError when it cannot be reached.
+   */
   async getTicket(): Promise<string> {
-    const res = await request(urls.ticket(this.region), {
-      params: { local_device_id: this.deviceId },
-      cookies: this.cookies,
-      timeoutMs: 10_000,
-    });
-    const j = (await res.json()) as Record<string, unknown>;
+    const j = await this.probeTicket();
     if (!j.ticket) throw new AuthExpired(`获取 ticket 失败: ${JSON.stringify(j)}`);
     return String(j.ticket);
+  }
+
+  /**
+   * The ticket endpoint's reply. The login server occasionally stalls, so an unreachable server is
+   * tried once more before giving up.
+   */
+  private async probeTicket(): Promise<Record<string, unknown>> {
+    const attempt = async () => {
+      const res = await request(urls.ticket(this.region), {
+        params: { local_device_id: this.deviceId },
+        cookies: this.cookies,
+        timeoutMs: 10_000,
+      });
+      if (res.status >= 500) throw new NetworkError(`登录服务器返回 ${res.status}`);
+      try {
+        return (await res.json()) as Record<string, unknown>;
+      } catch (err) {
+        throw new NetworkError(`登录服务器的响应读不出来: ${(err as Error).message}`);
+      }
+    };
+    try {
+      return await attempt();
+    } catch (err) {
+      logger.debug(`ticket 请求失败,重试一次: ${(err as Error).message}`);
+    }
+    try {
+      return await attempt();
+    } catch (err) {
+      throw new NetworkError(
+        `网络异常,连不上登录服务器(已重试),没能检查登录状态。这不代表登录过期,请稍后再试: ${(err as Error).message}`,
+      );
+    }
   }
 
   status(): Record<string, unknown> {
