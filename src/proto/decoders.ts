@@ -376,7 +376,7 @@ const TAG_IMAGE = 2;
 /**
  * Resource keys of the images embedded in a rich-text (POST) message, in the order the message
  * lists them, deduplicated. The decoded text only shows `[图片]` for them, so this is how
- * `lark download` gets at them. Element properties must still be raw bytes: the local database
+ * `larkx-cli download` gets at them. Element properties must still be raw bytes: the local database
  * stores them as `<n bytes>` placeholders, which yield nothing here.
  */
 export function richTextImageKeys(contentData: Dict | null | undefined): string[] {

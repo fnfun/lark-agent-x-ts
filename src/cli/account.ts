@@ -87,7 +87,7 @@ const use: Command = {
   async run(a) {
     const name = String(a.name);
     if (!credentialsOf(name).hasCredentials) {
-      err(`账号 ${name} 还没有凭证,先运行 lark --account ${name} auth qr`);
+      err(`账号 ${name} 还没有凭证,先运行 larkx-cli --account ${name} auth qr`);
       return 1;
     }
     rememberAccount(name);
@@ -125,8 +125,8 @@ const rm: Command = {
 };
 
 /**
- * Accounts: each one has its own data directory; pick one per command with `lark --account <name>`
- * (or `LARKX_ACCOUNT`), and log a new one in with `lark --account <name> auth qr`.
+ * Accounts: each one has its own data directory; pick one per command with `larkx-cli --account <name>`
+ * (or `LARKX_ACCOUNT`), and log a new one in with `larkx-cli --account <name> auth qr`.
  */
 export const accountGroup: CommandGroup = {
   name: 'account',

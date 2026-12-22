@@ -1050,7 +1050,7 @@ const messageLink: Command = {
 
 const selfChat: Command = {
   name: 'self-chat',
-  help: '打印当前账号与自己的会话 chat_id(可用于 lark send 给自己留言)',
+  help: '打印当前账号与自己的会话 chat_id(可用于 larkx-cli send 给自己留言)',
   access: 'self-chat',
   async run() {
     const cid = await (await client()).selfChat();
@@ -1796,7 +1796,7 @@ const downloadCmd: Command = {
         | undefined;
       if (r?.content_data) found = { ...r, content_data: JSON.parse(r.content_data) as Dict };
       else if (msgId) {
-        // Not in the local database (or only the content-less row lark send saved first): fetch
+        // Not in the local database (or only the content-less row larkx-cli send saved first): fetch
         // it from the server by id
         const c = await LarkClient.create(la);
         found = (await c.getMessages([msgId]))[0];
@@ -1886,7 +1886,9 @@ const folderCmd: Command = {
           `${e.folder ? '[文件夹]' : '[文件]'}\t${e.path}\t${e.size}字节\t${shortTime(e.createTime)}\t${e.key}`,
         );
       if (entries.some((e) => !e.folder))
-        err(`下载其中的文件: lark download ${msgId} --key <key> --chat ${chatId} -o <保存路径>`);
+        err(
+          `下载其中的文件: larkx-cli download ${msgId} --key <key> --chat ${chatId} -o <保存路径>`,
+        );
     }
     return 0;
   },
@@ -1913,7 +1915,7 @@ async function interactiveLogin(): Promise<LarkAuth> {
   }
   if (!process.stdin.isTTY) throw new AuthExpired(msg);
   out(
-    `凭证缺失或已失效(区域: ${la.region.name},切换区域用 lark auth qr --region <feishu|lark>): ${msg}`,
+    `凭证缺失或已失效(区域: ${la.region.name},切换区域用 larkx-cli auth qr --region <feishu|lark>): ${msg}`,
   );
   for (;;) {
     const choice = await askLoginChoice();
@@ -2043,7 +2045,7 @@ async function listenOnce(agentEnabled: boolean, la: LarkAuth): Promise<never> {
   }
   if (agentEnabled && !la.userId) {
     err(
-      '无法确定当前账号 user_id,--agent 存在自回环风险,已拒绝启动。请先 lark auth check 确认凭证有效。',
+      '无法确定当前账号 user_id,--agent 存在自回环风险,已拒绝启动。请先 larkx-cli auth check 确认凭证有效。',
     );
     process.exit(1);
   }
@@ -2284,7 +2286,7 @@ const permissions: Command = {
       return 0;
     }
     if (!auth.userId) {
-      err('没有已登录的账号,跟随账号的规则需要先登录(lark auth qr)');
+      err('没有已登录的账号,跟随账号的规则需要先登录(larkx-cli auth qr)');
       return 1;
     }
     if (action === 'clear') {

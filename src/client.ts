@@ -2256,7 +2256,7 @@ export class LarkClient {
    * unpacks into (the server unpacks it on the first call; formats it cannot unpack throw HttpError
    * with its reason). path walks down subfolders by name (`a/b`); recursive also lists everything
    * below, each entry's path relative to where the listing starts. Files download through the
-   * message's resource URL with the entry's key (`lark download <msg_id> --key ... --chat ...`).
+   * message's resource URL with the entry's key (`larkx-cli download <msg_id> --key ... --chat ...`).
    */
   async listFolder(
     msgId: string,

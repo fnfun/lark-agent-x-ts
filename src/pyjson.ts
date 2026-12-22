@@ -1,6 +1,6 @@
 /**
  * Serialization matching the output of Python `json.dumps(obj, ensure_ascii=False, ...)`:
- * `content_data` in the message database and the output of commands such as `lark api` must be
+ * `content_data` in the message database and the output of commands such as `larkx-cli api` must be
  * byte-for-byte identical to the original, since callers (e.g. niuma) parse the original format.
  *
  * - Without indent the separators are `, ` and `: `; with indent they are `,` and `: `
@@ -106,7 +106,7 @@ function typeName(v: unknown): string {
   return v instanceof Uint8Array ? 'bytes' : (v?.constructor?.name ?? typeof v);
 }
 
-/** Python `str(bytes)`: the `b'...'` repr, used when `lark api` prints raw bytes. */
+/** Python `str(bytes)`: the `b'...'` repr, used when `larkx-cli api` prints raw bytes. */
 export function pyBytesRepr(b: Uint8Array): string {
   const hasSingle = b.includes(0x27);
   const hasDouble = b.includes(0x22);

@@ -232,7 +232,7 @@ export class Storage {
 
   /**
    * Saves a message; returns whether it counts as newly saved. A record written first by
-   * `lark send` has no position; when the WS echo arrives, the echo fills it in and it counts as
+   * `larkx-cli send` has no position; when the WS echo arrives, the echo fills it in and it counts as
    * newly saved.
    */
   async saveMessage(msg: LarkMessage, o: SaveOptions = {}): Promise<boolean> {

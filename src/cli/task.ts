@@ -203,7 +203,7 @@ const attachmentLine = (x: TaskAttachment) => `${x.token}\t${x.name}\t${x.size}�
 
 const attach: Command = {
   name: 'attach',
-  help: '上传本地文件作为任务附件(加在已有附件之后;附件用 lark doc download <token> 下载)',
+  help: '上传本地文件作为任务附件(加在已有附件之后;附件用 larkx-cli doc download <token> 下载)',
   access: 'task.update',
   positionals: [{ name: 'guid' }, { name: 'paths', nargs: '+', help: '本地文件' }],
   async run(a) {

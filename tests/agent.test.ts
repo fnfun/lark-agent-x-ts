@@ -236,7 +236,9 @@ describe('数字人分发', () => {
     await d.submit(msg({ content: '第三条', anchor: 't1' }), '项目协作群', '同事甲', 'me');
     expect(backend.runs).toHaveLength(1);
     expect(backend.runs[0]?.key).toBe('c1:t1');
-    expect(backend.runs[0]?.prompt).toContain('要回复就执行: lark send c1 "<回复内容>" --root t1');
+    expect(backend.runs[0]?.prompt).toContain(
+      '要回复就执行: larkx-cli send c1 "<回复内容>" --root t1',
+    );
     await d.submit(msg({ content: '/stop', anchor: 't1' }), '', '', 'me');
     expect(replies).toEqual([['c1', '⏹ 已清空 2 条排队消息', 't1']]);
     await d.submit(msg({ content: '/clear' }), '', '', 'me');

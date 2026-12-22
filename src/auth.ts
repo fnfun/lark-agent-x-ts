@@ -115,7 +115,7 @@ export class LarkAuth {
    * also fills in user_id, app_key and web_app_id.
    */
   async validate(fetchProfile = false): Promise<[boolean, string]> {
-    if (!this.hasCredentials) return [false, '无凭证,请先 lark auth import'];
+    if (!this.hasCredentials) return [false, '无凭证,请先 larkx-cli auth import'];
     if (!this.deviceId) this.deviceId = this.cookies.passport_web_did ?? '';
     try {
       const res = await request(urls.ticket(this.region), {
@@ -128,7 +128,7 @@ export class LarkAuth {
         const reason = String(j.message ?? JSON.stringify(j));
         return [
           false,
-          `会话已被服务端注销(凭证保存于 ${ageHours(this.savedAt)}h 前): ${reason}\n请重新登录: lark auth qr 或 lark auth import`,
+          `会话已被服务端注销(凭证保存于 ${ageHours(this.savedAt)}h 前): ${reason}\n请重新登录: larkx-cli auth qr 或 larkx-cli auth import`,
         ];
       }
     } catch (err) {
@@ -190,7 +190,7 @@ export class LarkAuth {
     const [ok, msg] = await this.validate();
     if (!ok)
       throw new AuthExpired(
-        `凭证已过期或无效: ${msg}\n请从浏览器重新复制 cookie 后执行: lark auth import`,
+        `凭证已过期或无效: ${msg}\n请从浏览器重新复制 cookie 后执行: larkx-cli auth import`,
       );
     return msg;
   }

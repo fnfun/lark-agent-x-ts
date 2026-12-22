@@ -21,7 +21,7 @@ import { asBool, asList } from './config.js';
 
 /**
  * Groups are divided by their effect on the outside world; the order is the listing order of
- * `lark permissions`.
+ * `larkx-cli permissions`.
  */
 export const GROUPS = {
   local: '只读本机数据(凭证状态、配置、本地消息库),不联网',

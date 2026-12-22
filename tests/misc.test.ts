@@ -81,7 +81,7 @@ describe('会话归属与资源', () => {
   });
 
   test('富文本里的图片 key：按 imageIds 顺序、去重；本地库的 <n bytes> 占位取不出', () => {
-    // Guards lark download on rich-text messages: images there have no top-level key
+    // Guards larkx-cli download on rich-text messages: images there have no top-level key
     const t = larkType('entities.RichTextElement.ImageProperty');
     const img = (token: string) => toBinary(t, create(t, { token }));
     const dictionary = {

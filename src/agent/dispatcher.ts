@@ -324,7 +324,7 @@ export class AgentDispatcher {
     const body = buildXmlMessage(msg);
     const chatId = String(msg.chat_id);
     const rootId = msg.anchor || '';
-    let replyCmd = `lark send ${chatId} "<回复内容>"`;
+    let replyCmd = `larkx-cli send ${chatId} "<回复内容>"`;
     if (rootId) replyCmd += ` --root ${rootId}`;
     const rules = `要回复就执行: ${replyCmd}\n${OUTPUT_RULES}`;
     const instructions = `${this.cfg.system_prompt || INSTRUCTIONS}\n${rules}`;

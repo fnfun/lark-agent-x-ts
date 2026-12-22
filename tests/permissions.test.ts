@@ -58,7 +58,7 @@ const fakeAuth = (userId = ME) =>
 const cmd = (name: string) => COMMANDS.find((c) => c.name === name) as (typeof COMMANDS)[number];
 const permissionFor = (name: string, argv: string[]): Permission => {
   const { access } = cmd(name);
-  return typeof access === 'string' ? access : access(parse('lark', cmd(name), argv));
+  return typeof access === 'string' ? access : access(parse('larkx-cli', cmd(name), argv));
 };
 
 describe('权限目录', () => {

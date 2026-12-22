@@ -23,34 +23,34 @@ const download: CommandSpec = {
 
 describe('参数解析（对齐 argparse）', () => {
   test('一个以上的位置参数、开关、选项取值（含 = 写法）', () => {
-    expect(parse('lark', send, ['c1', '你好', '世界', '--links', '--root=r1'])).toEqual({
+    expect(parse('larkx-cli', send, ['c1', '你好', '世界', '--links', '--root=r1'])).toEqual({
       chat_id: 'c1',
       text: ['你好', '世界'],
       links: true,
       root: 'r1',
     });
-    expect(parse('lark', send, ['c1', '-1'])).toMatchObject({ text: ['-1'] });
+    expect(parse('larkx-cli', send, ['c1', '-1'])).toMatchObject({ text: ['-1'] });
   });
 
   test('任意个数的位置参数（*）可以为空，也可以吃掉剩下的全部', () => {
     const spec = { name: 'find', help: '', positionals: [{ name: 'query', nargs: '*' as const }] };
-    expect(parse('lark', spec, [])).toEqual({ query: [] });
-    expect(parse('lark', spec, ['月报', '导出'])).toEqual({ query: ['月报', '导出'] });
+    expect(parse('larkx-cli', spec, [])).toEqual({ query: [] });
+    expect(parse('larkx-cli', spec, ['月报', '导出'])).toEqual({ query: ['月报', '导出'] });
     const tail = {
       ...spec,
       positionals: [{ name: 'query', nargs: '*' as const }, { name: 'chat_id' }],
     };
-    expect(parse('lark', tail, ['c1'])).toEqual({ query: [], chat_id: 'c1' });
-    expect(parse('lark', tail, ['月报', 'c1'])).toEqual({ query: ['月报'], chat_id: 'c1' });
+    expect(parse('larkx-cli', tail, ['c1'])).toEqual({ query: [], chat_id: 'c1' });
+    expect(parse('larkx-cli', tail, ['月报', 'c1'])).toEqual({ query: ['月报'], chat_id: 'c1' });
   });
 
   test('可选位置参数、短别名、整数、默认值', () => {
-    expect(parse('lark', download, ['-o', 'x.png'])).toEqual({
+    expect(parse('larkx-cli', download, ['-o', 'x.png'])).toEqual({
       out: 'x.png',
       limit: 50,
       region: undefined,
     });
-    expect(parse('lark', download, ['m1', '--out', 'x', '--limit', '3'])).toMatchObject({
+    expect(parse('larkx-cli', download, ['m1', '--out', 'x', '--limit', '3'])).toMatchObject({
       msg_id: 'm1',
       limit: 3,
     });
@@ -59,7 +59,7 @@ describe('参数解析（对齐 argparse）', () => {
   test('出错：缺必填、非法取值、非整数、多余参数、未知选项', () => {
     const err = (spec: CommandSpec, argv: string[]) => {
       try {
-        parse('lark', spec, argv);
+        parse('larkx-cli', spec, argv);
       } catch (e) {
         expect(e).toBeInstanceOf(UsageError);
         return (e as Error).message.split('\n').at(-1);
@@ -67,27 +67,27 @@ describe('参数解析（对齐 argparse）', () => {
       throw new Error('应当报错');
     };
     expect(err(send, [])).toBe(
-      'lark send: error: the following arguments are required: chat_id, text',
+      'larkx-cli send: error: the following arguments are required: chat_id, text',
     );
     expect(err(download, ['m1'])).toBe(
-      'lark download: error: the following arguments are required: -o/--out',
+      'larkx-cli download: error: the following arguments are required: -o/--out',
     );
     expect(err(download, ['-o', 'x', '--region', 'xx'])).toBe(
-      "lark download: error: argument --region: invalid choice: 'xx' (choose from 'feishu', 'lark')",
+      "larkx-cli download: error: argument --region: invalid choice: 'xx' (choose from 'feishu', 'lark')",
     );
     expect(err(download, ['-o', 'x', '--limit', 'a'])).toBe(
-      "lark download: error: argument --limit: invalid int value: 'a'",
+      "larkx-cli download: error: argument --limit: invalid int value: 'a'",
     );
     expect(err(download, ['-o', 'x', 'm1', 'm2'])).toBe(
-      'lark download: error: unrecognized arguments: m2',
+      'larkx-cli download: error: unrecognized arguments: m2',
     );
     expect(err(send, ['c1', 't', '--nope'])).toBe(
-      'lark send: error: unrecognized arguments: --nope',
+      'larkx-cli send: error: unrecognized arguments: --nope',
     );
   });
 
   test('-h 打印帮助', () => {
-    expect(() => parse('lark', send, ['-h'])).toThrow(HelpRequested);
+    expect(() => parse('larkx-cli', send, ['-h'])).toThrow(HelpRequested);
   });
 });
 

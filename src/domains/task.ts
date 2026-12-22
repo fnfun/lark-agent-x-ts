@@ -65,7 +65,7 @@ export interface Task {
   attachments: TaskAttachment[];
 }
 
-/** A file attached to a task; it downloads as a Drive file by its token (`lark doc download`). */
+/** A file attached to a task; it downloads as a Drive file by its token (`larkx-cli doc download`). */
 export interface TaskAttachment {
   token: string;
   name: string;

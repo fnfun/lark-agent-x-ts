@@ -51,7 +51,7 @@ export interface Command extends CommandSpec {
 }
 
 /**
- * A command made of subcommands (`lark task create ...`): each subcommand has its own arguments
+ * A command made of subcommands (`larkx-cli task create ...`): each subcommand has its own arguments
  * and permission item, usually `<group>.<subcommand>`.
  */
 export interface CommandGroup {

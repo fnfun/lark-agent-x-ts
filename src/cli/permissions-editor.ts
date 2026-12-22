@@ -1,5 +1,5 @@
 /**
- * Terminal editor for `lark permissions edit`: a tree of permission groups where each item cycles
+ * Terminal editor for `larkx-cli permissions edit`: a tree of permission groups where each item cycles
  * through inherit / allow / deny, and every row shows live whether it can finally run.
  * State and rendering (PermissionEditor) are separate from terminal key reading (editInTerminal);
  * the former does not depend on a terminal and can be tested directly.

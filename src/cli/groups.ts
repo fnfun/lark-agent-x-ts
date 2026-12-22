@@ -7,7 +7,7 @@ import { sheetGroup } from './sheet.js';
 import { task } from './task.js';
 import { wikiGroup } from './wiki.js';
 
-/** Commands made of subcommands (`lark <group> <action> ...`): the domains beyond IM, and accounts. */
+/** Commands made of subcommands (`larkx-cli <group> <action> ...`): the domains beyond IM, and accounts. */
 export const COMMAND_GROUPS: CommandGroup[] = [
   task,
   doc,

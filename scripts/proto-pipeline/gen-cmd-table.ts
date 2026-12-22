@@ -4,7 +4,7 @@ import { ASSETS_DIR, ensureDir, OUT_DIR, WORK_DIR } from './common.js';
 
 /**
  * Step 5: raw cmd map → out/cmd_table.md (quick-reference table) and assets/cmd_map.json (used by
- * `lark api`).
+ * `larkx-cli api`).
  * Raw formats: A `cmd|request|response`, B `cmd||push||push name`, C `cmd|request|response|1|name`.
  * cmd_map.json: by_cmd groups all rows by cmd; by_req is keyed by request type (for pushes, by the
  * push type, marked push); for duplicate keys the first occurrence wins.

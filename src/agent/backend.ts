@@ -34,7 +34,7 @@ const NAMESPACE_URL = '6ba7b811-9dad-11d1-80b4-00c04fd430c8';
  * Local Claude Code backend: one agent session per chat boundary (the session id is derived
  * deterministically from the session key), created with `--session-id` the first time and
  * continued with `--resume` afterwards; messages go to `claude -p` via stdin, and the agent decides
- * on its own whether to reply with `lark send`.
+ * on its own whether to reply with `larkx-cli send`.
  */
 export class ClaudeCodeBackend implements AgentBackend {
   readonly name = 'claude';

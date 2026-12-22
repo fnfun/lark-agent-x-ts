@@ -19,7 +19,7 @@ export function dataRoot(): string {
 /** The account whose data is the root directory itself. */
 export const DEFAULT_ACCOUNT = 'default';
 
-/** Remembers the account chosen with `lark account use`; absent means the default account. */
+/** Remembers the account chosen with `larkx-cli account use`; absent means the default account. */
 const currentFile = () => join(dataRoot(), 'current-account');
 
 /** Account names become directory names, so path separators and leading dots are refused. */
@@ -31,14 +31,14 @@ export function checkAccountName(name: string): string {
 
 /**
  * The account in effect: `LARKX_ACCOUNT` (the CLI sets it from `--account`) > the one remembered
- * by `lark account use` > the default account.
+ * by `larkx-cli account use` > the default account.
  */
 export function currentAccount(): string {
   const fromEnv = process.env.LARKX_ACCOUNT?.trim();
   return fromEnv ? checkAccountName(fromEnv) : rememberedAccount();
 }
 
-/** The account remembered by `lark account use`, ignoring `LARKX_ACCOUNT`. */
+/** The account remembered by `larkx-cli account use`, ignoring `LARKX_ACCOUNT`. */
 export function rememberedAccount(): string {
   let saved = '';
   try {

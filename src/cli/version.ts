@@ -15,5 +15,5 @@ function commit(): string {
   return r.exitCode === 0 ? r.stdout.toString().trim() : 'unknown';
 }
 
-/** Output of `lark --version`: callers (e.g. niuma doctor) check the version by `commit=`. */
+/** Output of `larkx-cli --version`: callers (e.g. niuma doctor) check the version by `commit=`. */
 export const versionLine = (): string => `${pkg.name} ${pkg.version} commit=${commit()}`;

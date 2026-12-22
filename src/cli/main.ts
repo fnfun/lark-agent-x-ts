@@ -10,7 +10,7 @@ import { errorText } from './format.js';
 import { COMMAND_GROUPS } from './groups.js';
 import { versionLine } from './version.js';
 
-const PROG = 'lark';
+const PROG = 'larkx-cli';
 
 const ALL: (Command | CommandGroup)[] = [...COMMANDS, ...COMMAND_GROUPS];
 
@@ -25,15 +25,15 @@ function topHelp(): string {
   lines.push('', 'options:', '  -h, --help            show this help message and exit');
   lines.push('  --version             print version and build commit, then exit');
   lines.push(
-    '  --account NAME        用哪个账号执行(默认取 LARKX_ACCOUNT,再取 lark account use 选定的)',
+    '  --account NAME        用哪个账号执行(默认取 LARKX_ACCOUNT,再取 larkx-cli account use 选定的)',
   );
   return lines.join('\n');
 }
 
 /**
  * Takes the global `--account NAME` off the front of argv and pins the account in effect into
- * `LARKX_ACCOUNT`, so this run and every process it starts (the agent calling `lark`) stay on the
- * same account even if `lark account use` switches meanwhile.
+ * `LARKX_ACCOUNT`, so this run and every process it starts (the agent calling `larkx-cli`) stay on the
+ * same account even if `larkx-cli account use` switches meanwhile.
  */
 function selectAccount(argv: string[]): string[] {
   let rest = argv;

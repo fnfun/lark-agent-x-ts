@@ -7,7 +7,7 @@ import { AgentDispatcher, type AgentMessage, buildXmlMessage } from '../src/agen
  * demo_pipe_flow.py): hands two sample messages (an explicit request for a reply / pure small talk)
  * to the agent and prints the full prompt fed to it.
  * By default it only prints and calls nothing; with `--live` it goes to the real backend (Claude
- * Code decides by itself whether to run `lark send` back to the chat given by --chat).
+ * Code decides by itself whether to run `larkx-cli send` back to the chat given by --chat).
  *
  *   bun scripts/demo-agent.ts --chat <chat_id> [--live]
  */
@@ -64,7 +64,7 @@ class SpyBackend implements AgentBackend {
 
 const backend = new SpyBackend(values.live ? await getBackend() : null);
 const dispatcher = new AgentDispatcher(backend, async (_chatId, text) => {
-  console.log('>>> reply_fn 被调用(agent 应自己执行 lark send,不该走到这里):', text);
+  console.log('>>> reply_fn 被调用(agent 应自己执行 larkx-cli send,不该走到这里):', text);
 });
 for (const [title, msg] of cases) {
   console.log(`${'='.repeat(20)} ${title} ${'='.repeat(20)}`);
