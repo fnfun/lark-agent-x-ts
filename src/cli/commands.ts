@@ -99,9 +99,15 @@ async function qrLogin(auth: LarkAuth, region: Region): Promise<number> {
 
 const auth: Command = {
   name: 'auth',
-  help: '凭证管理',
+  help: '登录与凭证: auth qr 扫码登录, import 导入 cookie, check 校验, status 查看',
   access: (a) => `auth.${a.action as 'status' | 'import' | 'check' | 'qr'}`,
-  positionals: [{ name: 'action', choices: ['status', 'import', 'check', 'qr'] }],
+  positionals: [
+    {
+      name: 'action',
+      choices: ['status', 'import', 'check', 'qr'],
+      help: 'qr=扫码登录(终端显示二维码, 用手机飞书/Lark 扫) import=导入浏览器 cookie check=联网校验凭证 status=查看本地凭证',
+    },
+  ],
   options: [
     { name: 'cookie', kind: 'string', help: '直接传 cookie 串' },
     { name: 'file', kind: 'string', help: '从文件读 cookie' },
