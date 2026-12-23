@@ -203,6 +203,8 @@ Scope (picked by how often agents use them; everything else falls back to passth
 
 **Status (2026-11-11, blocked by missing data).** Minutes' web APIs live under `/minutes/api` (`GET space/list` with `size` and `space_name`, `GET search` with `query`, then per minute `base_info_v2`, `subtitles_v2`, `summaries_v2` keyed by `objectToken`); list and search answer code 0 on the Lark test account, but neither test account has any minutes, and making one means uploading audio or video (out of scope), so the detail shapes cannot be checked and nothing was built. OKRs are visible to the whole organization by default, so creating a test OKR would show up for others; no OKR data to read either. Attendance is Feishu-only on the test tenants (404 on Lark), so it is skipped under the "both platforms" rule.
 
+**Update (2026-12-23).** `larkx-cli minutes fetch` and the library's `Minutes` read a minute's transcript (`base_info_v2` and `subtitles_v2`, keyed by `object_token`), tested on a meeting shared with the Lark account. The rest of Minutes is still open.
+
 ### v0.9: Slides, Whiteboard, Mindnotes, Miaoda
 
 - Slides: create, read, add/delete/replace pages, history, media. Editing likewise depends on v0.6's findings on the collaborative-editing channel.
@@ -220,7 +222,7 @@ Everything that can be done while touching only my own things is done. The items
 |---|---|---|---|
 | Mail | v0.7 | Neither test account has a mailbox | A mailbox on a test account |
 | Approval | v0.7 | Unavailable on the Lark tenant; on Feishu the approval center is a client mini-app whose session the web login does not give | A way to fetch and log into the mini-app, or the official OpenAPI (needs an app) |
-| Minutes, meeting records and notes | v0.8 | No minutes on the test accounts; making one means uploading audio or video (out of scope) | Minutes to read (e.g. a recorded meeting with only myself) |
+| Minutes (other than transcripts), meeting records and notes | v0.8 | No minutes on the test accounts; making one means uploading audio or video (out of scope) | Minutes to read (e.g. a recorded meeting with only myself) |
 | OKR | v0.8 | A test OKR is visible to the whole organization by default; no OKR to read | Agreement to create OKRs on a test tenant, or an OKR to read |
 | Attendance, meeting notes on events, Miaoda | v0.8 / v0.5 / v0.9 | Feishu only, against the "both platforms" rule | Relaxing that rule |
 | Meeting rooms | v0.5 | Neither test tenant has rooms set up | Rooms on a tenant |

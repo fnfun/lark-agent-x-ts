@@ -115,6 +115,12 @@ export {
 } from './domains/docx-markdown.js';
 export { type BlockSpec, parseMarkdown } from './domains/markdown-docx.js';
 export { MindnoteEditor } from './domains/mindnote.js';
+export {
+  Minutes,
+  type MinutesParagraph,
+  type MinutesTranscript,
+  minutesToken,
+} from './domains/minutes.js';
 export { type CellStyle, columnName, Sheets, type SheetTab } from './domains/sheet.js';
 export { SlidesEditor } from './domains/slides.js';
 export {

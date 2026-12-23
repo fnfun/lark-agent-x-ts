@@ -93,6 +93,7 @@ export const PERMISSIONS = {
   'base.records': 'query',
   'sheet.tabs': 'query',
   'sheet.read': 'query',
+  'minutes.fetch': 'query',
   'cal.calendars': 'query',
   'cal.agenda': 'query',
   'cal.search': 'query',

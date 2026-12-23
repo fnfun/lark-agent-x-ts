@@ -3,6 +3,7 @@ import { baseGroup } from './base.js';
 import { cal } from './cal.js';
 import type { CommandGroup } from './common.js';
 import { doc } from './doc.js';
+import { minutesGroup } from './minutes.js';
 import { sheetGroup } from './sheet.js';
 import { task } from './task.js';
 import { wikiGroup } from './wiki.js';
@@ -15,5 +16,6 @@ export const COMMAND_GROUPS: CommandGroup[] = [
   wikiGroup,
   baseGroup,
   sheetGroup,
+  minutesGroup,
   accountGroup,
 ];
