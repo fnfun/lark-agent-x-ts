@@ -29,6 +29,9 @@ await client.sendMessage('<chat_id>', { text: '周五上线' }, { cid: '<unique-
 - **Permissions are off by default.** Without `permissions`, every method is allowed. Pass rules as above, or
   `true` for the same rules as the command line. They cover `LarkClient`, `Tasks` and `Calendar`, but **not**
   the classes built on `WebSession` (`Docs`, `DocEditor`, `Wiki`, `Sheets`, `Base` and others).
+- `client.directChat(userId)` and `client.selfChat()` create the chat when there is none, and are checked as
+  `send`. To only look for one, use `client.findDirectChat(userId)`, which returns `null` when there
+  is none and throws when the lookup fails or the server's answer leaves it open.
 - Code that writes needs the user's confirmation just as commands do, both when you run it and in what it does
   on its own later.
 - Receive messages with `client.connectWebsocket(onMessage)`. It returns or throws when the connection closes;

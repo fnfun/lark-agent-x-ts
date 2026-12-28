@@ -27,7 +27,7 @@ x64 目标用的是 Bun 的 `baseline` 构建（不要求 AVX2，老 CPU 与转�
 | `larkx-cli auth import` | 粘贴 cookie 登录 |
 | `larkx-cli auth check` / `status` | 校验凭证是否过期 / 查看凭证概况 |
 | `larkx-cli account list` / `current` / `use <名字>` / `rm <名字> --yes` | 本机的账号（`*` 为本次生效的；`--json`）/ 打印本次生效的账号 / 切换之后命令默认用的账号 / 删除账号的数据目录，见[多账号](#多账号) |
-| `larkx-cli send <chat_id> <text>` | 发送消息（`--root` 回复进话题，`--reply <msg_id>` 引用回复，`--links` 把 `[文字](url)` 发成超链接，`--md [--title]` 发 Markdown（客户端按 Markdown 渲染；`![说明](src)` 里写图片 key、http(s) 地址或相对当前目录的路径时，自动上传并在正文里显示；`--attach <路径,...>` 把文件放进消息的附件区），`--post [--title]` 发 HTML 富文本，`--rich <json\|@file>` 发结构化富文本；`--cid` 指定幂等键，同一个 cid 重发不会发重）。凡是要发往或读取 `<chat_id>` 的命令（`send`、`send-image`、`send-file`、`schedule`、`history`），都可以写 `user:<user_id>` 表示与该用户的私聊（没有时自动创建） |
+| `larkx-cli send <chat_id> <text>` | 发送消息（`--root` 回复进话题，`--reply <msg_id>` 引用回复，`--links` 把 `[文字](url)` 发成超链接，`--md [--title]` 发 Markdown（客户端按 Markdown 渲染；`![说明](src)` 里写图片 key、http(s) 地址或相对当前目录的路径时，自动上传并在正文里显示；`--attach <路径,...>` 把文件放进消息的附件区），`--post [--title]` 发 HTML 富文本，`--rich <json\|@file>` 发结构化富文本；`--cid` 指定幂等键，同一个 cid 重发不会发重）。凡是要发往或读取 `<chat_id>` 的命令（`send`、`send-image`、`send-file`、`schedule`、`history`），都可以写 `user:<user_id>` 表示与该用户的私聊：发送时没有会自动创建，`history` 只读已有的，没有时报错 |
 | `larkx-cli send-image <chat_id> <路径>` / `send-file` / `send-video` / `send-audio` | 发送图片 / 文件 / MP4 视频（`--cover <图片>` 指定封面） / 语音（Ogg/Opus，即客户端录音的格式）；本地文件自动上传，时长从文件读取；同样支持 `--root`、`--reply` |
 | `larkx-cli schedule <chat_id> <text> --at <时间>` / `larkx-cli scheduled <chat_id>` | 定时发送（`--at 10m`、`--at "2026-10-15 09:30"`，`--md`；每个会话同时只能有一条待发）/ 列出待发的定时消息（`--cancel`、`--reschedule` 配合 `--at`） |
 | `larkx-cli translate <文本>` | 翻译文本（`--to en`，默认 zh）；`--msg` 时参数是消息 id，翻译这些消息 |
@@ -43,7 +43,7 @@ x64 目标用的是 Bun 的 `baseline` 构建（不要求 AVX2，老 CPU 与转�
 | `larkx-cli read-status <chat_id> <msg_id...>` | 消息的已读情况：已读/未读人数与未读名单（发送方视角，`--names`）；`--me` 看我自己是否读过 |
 | `larkx-cli read <chat_id> <msg_id...>` | 把消息标为已读（同客户端看过；话题回复按话题标记） |
 | `larkx-cli message-link <chat_id> <msg_id...>` | 生成官方消息链接（单条定位到该消息；多条为合并链接） |
-| `larkx-cli self-chat` | 打印与自己的会话 chat_id |
+| `larkx-cli self-chat` | 打印与自己的会话 chat_id（还没有或查找失败时报错；用 `larkx-cli send user:<自己的 user_id> <内容>` 给自己发第一条消息就会建立） |
 | `larkx-cli listen` | 常驻：长连接收消息入库；断线重连后自动补收断线期间的消息（含话题回复）；对方撤回或编辑消息时同步更新本地库；表情变化记日志 |
 | `larkx-cli listen --agent`（或 `bun run agent`） | 常驻：收消息并接本地 coding agent 自动回复；消息里的飞书 / Lark 文档链接会用你的权限读出来放进提示词（最多 3 篇，每篇截到 8000 字） |
 | `larkx-cli messages <chat_id>` | 读本地消息记录（`--anchor` 只看话题，空串只看主会话） |
@@ -183,7 +183,7 @@ const today = await client.historyRange('<chat_id>', { since: Date.now() - 3_600
 const mentions = await client.unreadMentions(); // 未读的 @我；unreadChats() / unreadMessages(chatId)
 const hits = await client.searchMessages('月报', { since: Date.now() - 7 * 86_400_000, atIds: [client.auth.userId] }); // 跨会话搜消息；另有 attachmentTypes、chatType、senderTypes
 const people = await client.searchUsers('同事', { chatted: true }); // 另有 searchBots、searchChats、userProfile(userId)、chatList()、chatInfo(chatId)
-const dm = await client.directChat('<user_id>'); // 与某人的私聊（没有时自动创建）
+const dm = await client.directChat('<user_id>'); // 与某人的私聊（没有时自动创建）；findDirectChat 只查已有的（没有时为 null，服务端没说清有没有时抛错）
 const tasks = new Tasks(client); // import { Tasks } from 'lark-agent-x-ts'；list、listTasks、search、get、create、update、attach、detach、complete、reopen、delete、comment、comments、subtasks、lists、searchLists、createList、deleteList、addToList、removeFromList、sections、addSection、renameSection、deleteSection
 const t = await tasks.create({ title: '周报', due: Date.now() + 86_400_000, assigneeIds: ['<user_id>'] });
 const cal = new Calendar(client); // events({ since, until })、get、search(query, { since, until })、busy(userIds, since, until)、create({ summary, start, end })、update、delete、calendars

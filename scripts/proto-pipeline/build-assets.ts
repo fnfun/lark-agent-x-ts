@@ -24,6 +24,7 @@ import { ASSETS_DIR, OUT_DIR, PROTO_SRC } from './common.js';
  * assets).
  */
 const CORE_REQUESTS = [
+  'chats.CheckP2PChatsExistByUserRequest',
   'chats.DeleteChatChatterRequest',
   'chats.PatchGroupChatRequest',
   'chats.PullChatChattersRequest',

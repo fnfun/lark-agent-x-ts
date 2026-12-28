@@ -169,23 +169,44 @@ const REPLY_OPTIONS: Option[] = [
   },
 ];
 
-/** The chat_id positional of commands that also take `user:<user_id>`. */
+/** The chat_id positional of sending commands, which also take `user:<user_id>`. */
 const CHAT_TARGET = {
   name: 'chat_id',
   help: '会话 id;写成 user:<user_id> 表示与该用户的私聊(没有时自动创建)',
 };
 
+/** The same positional for commands that only read: they never create the chat. */
+const EXISTING_CHAT_TARGET = {
+  name: 'chat_id',
+  help: '会话 id;写成 user:<user_id> 表示与该用户已有的私聊(没有时报错,不会新建)',
+};
+
+/** For sending: `user:<user_id>` is the direct chat with that user, created when there is none. */
+const chatTarget = (c: LarkClient, raw: Parsed[string]) =>
+  resolveTarget(raw, (userId) => c.directChat(userId));
+
+/** For reading: `user:<user_id>` is the direct chat that already exists with that user. */
+const existingChatTarget = (c: LarkClient, raw: Parsed[string]) =>
+  resolveTarget(raw, (userId) => c.findDirectChat(userId));
+
 /**
- * chat_id arguments also take `user:<user_id>`, meaning the direct chat with that user; prints the
- * error and returns null when it cannot be resolved.
+ * chat_id arguments also take `user:<user_id>`, looked up with direct. Returns null after printing
+ * why: that there is no chat (direct gave null) and that the lookup failed read differently, since a
+ * failed lookup says nothing about whether the chat exists.
  */
-async function chatTarget(c: LarkClient, raw: Parsed[string]): Promise<string | null> {
+async function resolveTarget(
+  raw: Parsed[string],
+  direct: (userId: string) => Promise<string | null>,
+): Promise<string | null> {
   const v = String(raw);
   if (!v.startsWith('user:')) return v;
+  const userId = v.slice('user:'.length);
   try {
-    return await c.directChat(v.slice('user:'.length));
+    const chatId = await direct(userId);
+    if (!chatId) err(`与 ${userId} 还没有会话(读取不会新建,发第一条消息时才建立)`);
+    return chatId;
   } catch (e) {
-    err(`找不到私聊: ${errorText(e)}`);
+    err(`查找私聊失败: ${errorText(e)}`);
     return null;
   }
 }
@@ -1056,12 +1077,21 @@ const messageLink: Command = {
 
 const selfChat: Command = {
   name: 'self-chat',
-  help: '打印当前账号与自己的会话 chat_id(可用于 larkx-cli send 给自己留言)',
+  help: '打印当前账号与自己的会话 chat_id(可用于 larkx-cli send 给自己留言);还没有时报错,不会新建',
   access: 'self-chat',
   async run() {
-    const cid = await (await client()).selfChat();
+    const c = await client();
+    let cid: string | null;
+    try {
+      cid = await c.findDirectChat(c.auth.userId);
+    } catch (e) {
+      err(`查找私聊失败: ${errorText(e)}`);
+      return 1;
+    }
     if (!cid) {
-      err('获取自聊会话失败');
+      err(
+        `还没有与自己的会话,给自己发第一条消息时会建立: larkx-cli send user:${c.auth.userId} <内容>`,
+      );
       return 1;
     }
     out(cid);
@@ -1673,7 +1703,7 @@ const history: Command = {
   name: 'history',
   help: '拉取会话历史消息',
   access: 'history',
-  positionals: [CHAT_TARGET],
+  positionals: [EXISTING_CHAT_TARGET],
   options: [
     { name: 'start', kind: 'int', help: '起始 position(默认从最新往前)' },
     { name: 'count', kind: 'int', default: 20 },
@@ -1697,7 +1727,7 @@ const history: Command = {
   ],
   async run(a) {
     const c = await client();
-    const chatId = await chatTarget(c, a.chat_id);
+    const chatId = await existingChatTarget(c, a.chat_id);
     const show = async (msgs: LarkMessage[]) =>
       printMessages(
         a.order === 'desc' ? [...msgs].reverse() : msgs,

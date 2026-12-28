@@ -22,6 +22,7 @@ import {
   PermissionDenied,
   saveAccountRules,
 } from '../src/permissions.js';
+import { resolveCmd } from '../src/proto/registry.js';
 
 const ME = '7000000000000000001';
 const KEYS = ['LARKX_HOME', 'LARKX_ALLOW', 'LARKX_DENY', 'LARKX_OWN_DOCS_ONLY'];
@@ -51,6 +52,7 @@ const fakeAuth = (userId = ME) =>
   ({
     userId,
     appKey: 'app',
+    region: { locale: 'zh_CN' },
     path: join(home, 'credentials.json'),
     requireValid: async () => {},
   }) as unknown as LarkAuth;
@@ -211,6 +213,69 @@ describe('库的权限检查', () => {
     } finally {
       api.mockRestore();
     }
+  });
+});
+
+describe('只读规则下不新建会话', () => {
+  const PEER = '7100000000000000001';
+  const READ_ONLY = { allow: ['local', 'query'], deny: ['*'] };
+
+  /** A client on a fake gateway where no direct chat exists; records every request sent. */
+  async function onEmptyGateway(run: (c: LarkClient, sent: string[]) => Promise<void>, o = {}) {
+    const sent: string[] = [];
+    const api = spyOn(LarkClient.prototype, 'api').mockImplementation(async (type) => {
+      sent.push(String(type));
+      return type === 'chats.CheckP2PChatsExistByUserRequest'
+        ? { exists: { [PEER]: false, [ME]: false } }
+        : {};
+    });
+    const post = spyOn(LarkClient.prototype, 'gatewayPost').mockImplementation(async (packet) => {
+      sent.push(`cmd ${(packet as unknown as { cmd: number }).cmd}`);
+      return new Uint8Array();
+    });
+    const c = await LarkClient.create(fakeAuth(), o);
+    const create = spyOn(LarkClient, 'create').mockImplementation(async () => c);
+    try {
+      await run(c, sent);
+    } finally {
+      for (const m of [api, post, create]) m.mockRestore();
+    }
+  }
+  const CREATE_CHAT = `cmd ${resolveCmd('chats.PutChatRequest').cmd}`;
+  const exec = (name: string, argv: string[]) => cmd(name).run(parse('larkx-cli', cmd(name), argv));
+
+  test('读取类命令找不到私聊时报错退出，不发新建请求；发送照旧新建', async () => {
+    await onEmptyGateway(async (_c, sent) => {
+      for (const [name, argv] of [
+        ['history', [`user:${PEER}`]],
+        ['self-chat', []],
+      ] as [string, string[]][]) {
+        expect(decide(READ_ONLY, permissionFor(name, argv)).allowed).toBe(true);
+        expect(await exec(name, argv)).toBe(1);
+      }
+      expect(sent.length).toBeGreaterThan(0);
+      expect(sent).not.toContain(CREATE_CHAT);
+      expect(sent).not.toContain('chats.PutChatRequest');
+
+      expect(decide(READ_ONLY, permissionFor('send', [`user:${PEER}`, '你好'])).allowed).toBe(
+        false,
+      );
+      await exec('send', [`user:${PEER}`, '你好']);
+      expect(sent).toContain(CREATE_CHAT);
+    });
+  });
+
+  test('库：会新建会话的方法被只读规则拒绝，查已有私聊的方法放行', async () => {
+    await onEmptyGateway(
+      async (c, sent) => {
+        for (const call of [() => c.directChat(PEER), () => c.createChat(PEER), () => c.selfChat()])
+          await expect(call()).rejects.toBeInstanceOf(PermissionDenied);
+        expect(sent).toEqual([]);
+        expect(await c.findDirectChat(PEER)).toBeNull();
+        expect(sent).not.toContain(CREATE_CHAT);
+      },
+      { permissions: READ_ONLY },
+    );
   });
 });
 
