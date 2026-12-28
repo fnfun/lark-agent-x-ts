@@ -77,6 +77,14 @@ describe('命令行的多账号', () => {
     expect(bad.code).toBe(2);
     expect(bad.err).toContain('账号名');
 
+    // Following the login hint must log in the account that lacks a login, not the default one
+    const other = join(home, 'accounts', 'other', 'credentials.json');
+    const hint = run(['--account', 'other', 'auth', 'check']).out;
+    const suggested = [...hint.matchAll(/larkx-cli (.*?)auth (?:qr|import)/g)];
+    expect(suggested.length).toBeGreaterThan(0);
+    for (const [, prefix = ''] of suggested)
+      expect(pathOf(prefix.split(' ').filter(Boolean))).toBe(other);
+
     expect(run(['account', 'use', 'nobody']).code).toBe(1);
     expect(run(['account', 'use', 'work']).code).toBe(0);
     expect(run(['account', 'current']).out.trim()).toBe('work');

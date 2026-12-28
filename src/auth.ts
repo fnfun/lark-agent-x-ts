@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { credentialsPath, loadConfig } from './config.js';
+import { cliCommand, credentialsPath, loadConfig } from './config.js';
 import { CookieJar, NetworkError, request, USER_AGENT } from './http.js';
 import { getLogger } from './log.js';
 import { PyFloat, pyDumps } from './pyjson.js';
@@ -11,6 +11,10 @@ const logger = getLogger('larkx.auth');
 
 /** Credentials are missing or have been revoked by the server; log in again. */
 export class AuthExpired extends Error {}
+
+/** QR login first: it needs no cookie copied out of a browser. */
+const loginHint = () =>
+  `请扫码登录: ${cliCommand()} auth qr(也可以导入浏览器 cookie: ${cliCommand()} auth import)`;
 
 const nowSeconds = () => Date.now() / 1000;
 const ageHours = (savedAt: number) => (savedAt ? (nowSeconds() - savedAt) / 3600 : -1).toFixed(1);
@@ -119,14 +123,14 @@ export class LarkAuth {
    * be reached, which says nothing about the credentials.
    */
   async validate(fetchProfile = false): Promise<[boolean, string]> {
-    if (!this.hasCredentials) return [false, '无凭证,请先 larkx-cli auth import'];
+    if (!this.hasCredentials) return [false, `无凭证,${loginHint()}`];
     if (!this.deviceId) this.deviceId = this.cookies.passport_web_did ?? '';
     const j = await this.probeTicket();
     if (!j.ticket) {
       const reason = String(j.message ?? JSON.stringify(j));
       return [
         false,
-        `会话已被服务端注销(凭证保存于 ${ageHours(this.savedAt)}h 前): ${reason}\n请重新登录: larkx-cli auth qr 或 larkx-cli auth import`,
+        `会话已被服务端注销(凭证保存于 ${ageHours(this.savedAt)}h 前): ${reason}\n${loginHint()}`,
       ];
     }
     if (fetchProfile) await this.fetchProfile();
@@ -183,10 +187,7 @@ export class LarkAuth {
 
   async requireValid(): Promise<string> {
     const [ok, msg] = await this.validate();
-    if (!ok)
-      throw new AuthExpired(
-        `凭证已过期或无效: ${msg}\n请从浏览器重新复制 cookie 后执行: larkx-cli auth import`,
-      );
+    if (!ok) throw new AuthExpired(`凭证已过期或无效: ${msg}`);
     return msg;
   }
 

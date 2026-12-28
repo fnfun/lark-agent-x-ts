@@ -17,7 +17,7 @@ import {
   type SendOptions,
   type UserProfile,
 } from '../client.js';
-import { dataDir, loadConfig } from '../config.js';
+import { cliCommand, dataDir, loadConfig } from '../config.js';
 import { getLogger } from '../log.js';
 import { download, extractResourceKey, messageResourceUrl } from '../media.js';
 import {
@@ -1951,7 +1951,7 @@ async function interactiveLogin(): Promise<LarkAuth> {
   }
   if (!process.stdin.isTTY) throw new AuthExpired(msg);
   out(
-    `凭证缺失或已失效(区域: ${la.region.name},切换区域用 larkx-cli auth qr --region <feishu|lark>): ${msg}`,
+    `凭证缺失或已失效(区域: ${la.region.name},切换区域用 ${cliCommand()} auth qr --region <feishu|lark>): ${msg}`,
   );
   for (;;) {
     const choice = await askLoginChoice();
@@ -2322,7 +2322,7 @@ const permissions: Command = {
       return 0;
     }
     if (!auth.userId) {
-      err('没有已登录的账号,跟随账号的规则需要先登录(larkx-cli auth qr)');
+      err(`没有已登录的账号,跟随账号的规则需要先登录(${cliCommand()} auth qr)`);
       return 1;
     }
     if (action === 'clear') {
