@@ -148,6 +148,16 @@ LARKX_ALLOW=group.rename
 - If the rules deny `system`, `larkx-cli permissions edit` / `clear` are denied too; to change them back, edit `permissions.json` or the environment variables directly.
 - This is a guardrail against mistakes, not a security boundary: the agent runs with `--dangerously-skip-permissions`, and anything that can change the environment variables or the data directory can get around it.
 
+## Skill for AI agents
+
+[`skills/larkx-cli`](skills/larkx-cli/SKILL.md) is an [Agent Skill](https://agentskills.io) that tells Claude Code, Codex and other agents when to use `larkx-cli`, how it differs from the official `lark-cli`, how to call it, and which commands need your confirmation first. Install it into the current project with the [`skills`](https://github.com/vercel-labs/skills) installer (add `-g` for all projects):
+
+```bash
+npx skills add fnfun/lark-agent-x-ts
+```
+
+Or copy the `skills/larkx-cli` directory into the agent's skill directory (`.claude/skills/` for Claude Code, `.agents/skills/` for Codex). The skill holds instructions only: `larkx-cli` itself has to be on your PATH and logged in, see above.
+
 ## Using as a library
 
 The library entry point works under both Node (≥ 22.19) and Bun, and exports login credentials, the gateway client, the message long-lived connection, and resource download; the message database (`Bun.SQL`) and the local agent (`Bun.spawn`) depend on Bun and are only used in the CLI. When installed as a git dependency, Node loads the `lib/` compiled by `prepare`, and Bun loads `src/` directly (a TypeScript project can set `customConditions: ["bun"]` in its tsconfig to type-check directly against the source without depending on `lib/`). When bundling this library into your own Bun single-file executable, `import 'lark-agent-x-ts/bun-assets'` at your entry point, and the protocol assets are embedded along with it.

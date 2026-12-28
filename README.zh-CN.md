@@ -148,6 +148,16 @@ LARKX_ALLOW=group.rename
 - 规则拒绝了 `system` 时 `larkx-cli permissions edit` / `clear` 也会被拒，要改回请直接编辑 `permissions.json` 或环境变量。
 - 这是防误操作的护栏，不是安全边界：agent 以 `--dangerously-skip-permissions` 运行，能改环境变量或数据目录就能绕过。
 
+## 给 AI agent 用的 skill
+
+[`skills/larkx-cli`](skills/larkx-cli/SKILL.md) 是一份 [Agent Skill](https://agentskills.io)，告诉 Claude Code、Codex 等 agent 什么时候用 `larkx-cli`、它和官方 `lark-cli` 的区别、怎么调用、哪些命令要先经你确认。用 [`skills`](https://github.com/vercel-labs/skills) 安装器装到当前项目（加 `-g` 则对所有项目生效）：
+
+```bash
+npx skills add fnfun/lark-agent-x-ts
+```
+
+也可以把 `skills/larkx-cli` 目录复制到 agent 的 skill 目录（Claude Code 是 `.claude/skills/`，Codex 是 `.agents/skills/`）。skill 只有说明文字：`larkx-cli` 本身仍要先放进 PATH 并登录，见上文。
+
 ## 作为库使用
 
 库入口在 Node（≥ 22.19）与 Bun 下都能用，导出登录凭证、网关客户端、消息长连接与资源下载；消息库（`Bun.SQL`）与本地 agent（`Bun.spawn`）依赖 Bun，只在命令行里用。作为 git 依赖安装时，Node 加载 `prepare` 编译出的 `lib/`，Bun 直接加载 `src/`（TypeScript 项目在 tsconfig 里设 `customConditions: ["bun"]` 即可直接用源码做类型检查，不依赖 `lib/`）。把本库打进自己的 Bun 单文件可执行时，在入口处 `import 'lark-agent-x-ts/bun-assets'`，协议资产随之嵌入。

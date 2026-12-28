@@ -11,8 +11,9 @@
 | 为什么用 Bun 打单文件 | `docs/adr/0001-bun-single-binary.md` |
 | 与官方 lark-cli 的功能对照、分版本迭代计划 | `docs/roadmap.md` |
 | 协议资产（`assets/`）怎么重建 | `scripts/proto-pipeline/README.md` |
+| 给使用本工具的 AI agent 的 skill（只有英文一份） | `skills/larkx-cli/SKILL.md` |
 
-文档之间只引用不复制。上表的文档都是中英双语：`X.md` 为英文（默认），`X.zh-CN.md` 为中文，开头互相跳转；改其中一份时在同一个 commit 里同步另一份。
+文档之间只引用不复制。命令、参数、输出或退出码有变化时，同步 `skills/larkx-cli/`。除 skill 外，上表的文档都是中英双语：`X.md` 为英文（默认），`X.zh-CN.md` 为中文，开头互相跳转；改其中一份时在同一个 commit 里同步另一份。
 
 ## 常用命令
 
