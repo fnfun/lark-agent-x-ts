@@ -138,7 +138,7 @@ const CALENDAR_PERMISSIONS: { [K in keyof Calendar]?: Permission } = {
   primary: 'cal.calendars',
   calendars: 'cal.calendars',
   events: 'cal.agenda',
-  get: 'cal.agenda',
+  get: 'cal.get',
   search: 'cal.search',
   busy: 'cal.busy',
   create: 'cal.create',

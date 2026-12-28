@@ -210,7 +210,7 @@ const update: Command = {
 const get: Command = {
   name: 'get',
   help: '日程详情(含描述)',
-  access: 'cal.agenda',
+  access: 'cal.get',
   positionals: [{ name: 'key' }],
   options: [{ name: 'calendar', kind: 'string', help: '日历 id(默认主日历)' }, JSON_OPTION],
   async run(a) {

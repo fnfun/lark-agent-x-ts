@@ -10,6 +10,8 @@ import { checkCreator } from '../src/cli/doc.js';
 import { COMMAND_GROUPS } from '../src/cli/groups.js';
 import { PermissionEditor } from '../src/cli/permissions-editor.js';
 import { LarkClient } from '../src/client.js';
+import { Calendar } from '../src/domains/calendar.js';
+import { Tasks } from '../src/domains/task.js';
 import {
   decide,
   GROUPS,
@@ -87,11 +89,19 @@ describe('权限目录', () => {
     expect(permissionFor('group', ['requests', 'c1', '--approve', 'u1'])).toBe('group.approve');
   });
 
-  test('命令组的每个子命令都落到登记过的权限项上', () => {
+  test('命令组的每个子命令都能用自己的名字写进规则，且只管到它自己', () => {
+    // Guards against a subcommand borrowing another's item: a rule naming it would then be an
+    // unknown name, which stops every command
     for (const g of COMMAND_GROUPS)
       for (const sub of g.subcommands) {
-        const p = typeof sub.access === 'string' ? sub.access : sub.access({});
-        expect([g.name, sub.name, isPermission(p)]).toEqual([g.name, sub.name, true]);
+        const own = `${g.name}.${sub.name}`;
+        process.env.LARKX_DENY = own;
+        const { rules } = loadRules(fakeAuth());
+        const denied = g.subcommands.filter((x) => {
+          const p = typeof x.access === 'string' ? x.access : x.access({});
+          return !decide(rules, p).allowed;
+        });
+        expect([own, denied.map((x) => x.name)]).toEqual([own, [sub.name]]);
       }
   });
 
@@ -190,6 +200,32 @@ describe('库的权限检查', () => {
       await expect(
         LarkClient.create(fakeAuth(), { permissions: { allow: ['x'], deny: [] } }),
       ).rejects.toThrow('不认识的名字: x');
+    } finally {
+      api.mockRestore();
+    }
+  });
+
+  test('任务和日历：库方法与同名子命令归同一个权限项，只拒绝那一项就拦得住', async () => {
+    // Guards against the library's own table drifting from the commands: a rule would then stop
+    // the command but not the method
+    const api = spyOn(LarkClient.prototype, 'api').mockImplementation(async () => ({}));
+    try {
+      for (const [group, Domain] of [
+        ['task', Tasks],
+        ['cal', Calendar],
+      ] as const) {
+        const subs = COMMAND_GROUPS.find((g) => g.name === group)?.subcommands ?? [];
+        const shared = subs.map((x) => x.name).filter((name) => name in Domain.prototype);
+        expect(shared.length).toBeGreaterThan(0);
+        for (const name of shared) {
+          const own = `${group}.${name}`;
+          const permissions = { allow: [], deny: [own] };
+          const domain = new Domain(await LarkClient.create(fakeAuth(), { permissions }));
+          const call = (domain as unknown as Record<string, () => Promise<unknown>>)[name];
+          const e = await call?.call(domain).catch((x: unknown) => x);
+          expect([own, e instanceof PermissionDenied]).toEqual([own, true]);
+        }
+      }
     } finally {
       api.mockRestore();
     }

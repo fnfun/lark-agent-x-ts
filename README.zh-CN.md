@@ -125,7 +125,7 @@ larkx-cli account use default                    # 切回默认账号
 | `destroy` | 删除：`task delete`、`task list-delete`（相关的人都看不到了）、`doc rm`（移到回收站）、`doc comment-rm`、`doc slide-rm`、`doc whiteboard-rm`、`wiki rm`、`base rm` / `field-rm` / `view-rm` / `table-rm`, `sheet delete-rows` / `delete-cols` / `tab-rm`、`cal delete` |
 | `system` | 账号与进程级：`auth` 的 `qr` / `import`、`listen`、`api`、`web`、`permissions` 的 `edit` / `clear` |
 
-读写混用的命令按动作细分，名字写作 `命令.动作`（如 `group.add`、`scheduled.cancel`、`auth.qr`）；`larkx-cli permissions` 列出全部名字与归属。
+读写混用的命令按动作细分，命令组按子命令细分，名字写作 `命令.动作`（如 `group.add`、`scheduled.cancel`、`auth.qr`、`task.attach`）；`larkx-cli permissions` 列出全部名字与归属。
 
 规则是允许和拒绝两个名字列表（逗号分隔或 JSON 数组），名字可以是 `*`、分组、命令或 `命令.动作`。判定时从具体到宽泛逐级找（`命令.动作` → 命令 → 分组 → `*`），第一级命中的规则生效，同一级上拒绝优先；都没命中则允许。
 
