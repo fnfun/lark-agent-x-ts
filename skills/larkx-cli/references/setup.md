@@ -105,6 +105,9 @@ LARKX_DENY='*' LARKX_ALLOW=local,query larkx-cli unread          # reads only
 LARKX_DENY=manage,destroy,recall larkx-cli task list             # everything except these
 ```
 
+Each subcommand has its own name, such as `task.attach` or `cal.get`. Up to version 0.10.1, `cal get` went by
+`cal.agenda`, `task subtasks` by `task.get`, `task attach` and `task detach` by `task.update`, and
+`task list-search` and `task sections` by `task.lists`; rules written for those may need the new names added.
 
 The most specific rule wins (`group.rename`, then `group`, then its permission group, then `*`), and deny
 wins at the same level. Names must be ones `larkx-cli permissions` lists; an unknown name makes every

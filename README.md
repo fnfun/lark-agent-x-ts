@@ -125,7 +125,7 @@ Every command can be allowed or denied individually or by group, to limit what t
 | `destroy` | Deleting: `task delete`, `task list-delete` (gone for everyone involved), `doc rm` (to the trash), `doc comment-rm`, `doc slide-rm`, `doc whiteboard-rm`, `wiki rm`, `base rm` / `field-rm` / `view-rm` / `table-rm`, `sheet delete-rows` / `delete-cols` / `tab-rm`, `cal delete` |
 | `system` | Account and process level: `auth`'s `qr` / `import`, `listen`, `api`, `web`, `permissions`'s `edit` / `clear` |
 
-Commands that mix reads and writes are split by action, named `command.action` (e.g. `group.add`, `scheduled.cancel`, `auth.qr`); `larkx-cli permissions` lists all names and the groups they belong to.
+Commands that mix reads and writes are split by action, and command groups by subcommand, named `command.action` (e.g. `group.add`, `scheduled.cancel`, `auth.qr`, `task.attach`); `larkx-cli permissions` lists all names and the groups they belong to.
 
 Rules are two name lists, allow and deny (comma-separated or a JSON array); a name can be `*`, a group, a command, or `command.action`. Matching goes from most specific to broadest (`command.action` → command → group → `*`); the first level with a matching rule decides, and at the same level deny wins; if nothing matches, the command is allowed.
 

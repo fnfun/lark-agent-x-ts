@@ -138,7 +138,7 @@ const get: Command = {
 const subtasks: Command = {
   name: 'subtasks',
   help: '列出子任务',
-  access: 'task.get',
+  access: 'task.subtasks',
   positionals: [{ name: 'guid' }],
   options: [JSON_OPTION],
   async run(a) {
@@ -204,7 +204,7 @@ const attachmentLine = (x: TaskAttachment) => `${x.token}\t${x.name}\t${x.size}�
 const attach: Command = {
   name: 'attach',
   help: '上传本地文件作为任务附件(加在已有附件之后;附件用 larkx-cli doc download <token> 下载)',
-  access: 'task.update',
+  access: 'task.attach',
   positionals: [{ name: 'guid' }, { name: 'paths', nargs: '+', help: '本地文件' }],
   async run(a) {
     return attempt('加附件', async () => {
@@ -221,7 +221,7 @@ const attach: Command = {
 const detach: Command = {
   name: 'detach',
   help: '按 token 移除任务附件',
-  access: 'task.update',
+  access: 'task.detach',
   positionals: [{ name: 'guid' }, { name: 'tokens', nargs: '+', help: '附件 token(见 task get)' }],
   async run(a) {
     return attempt('移除附件', async () => {
@@ -306,7 +306,7 @@ const lists: Command = {
 const listSearch: Command = {
   name: 'list-search',
   help: '按名字搜任务清单(我能看到的)',
-  access: 'task.lists',
+  access: 'task.list-search',
   positionals: [{ name: 'query', nargs: '+' }],
   options: [{ name: 'limit', kind: 'int', default: 20 }, JSON_OPTION],
   async run(a) {
@@ -326,7 +326,7 @@ const SECTION_ARG = { name: 'section', help: '分组 guid 或名字(见 sections
 const sections: Command = {
   name: 'sections',
   help: '任务清单的分组(默认分组在前)',
-  access: 'task.lists',
+  access: 'task.sections',
   positionals: [LIST_ARG],
   options: [JSON_OPTION],
   async run(a) {
