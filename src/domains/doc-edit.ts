@@ -26,9 +26,15 @@
  *   is the whole attributed text (pool + changeset), so replacing keeps each character's attributes.
  * - Removing a block: on its parent, `{p: ["children", index], action: {ld: <block id>}}`.
  * - The reply's `data.type` is ACCEPT_COMMIT with the blocks' new versions.
+ * - Replacing the body puts the `li` of the new blocks and the `ld` of the old ones in the page's
+ *   ops of one commit, so a refused commit leaves the old body in place. Images need their block to
+ *   exist before the upload, so with images the new blocks go in below the old body first, and the
+ *   commit that sets the image tokens removes the old body. Mixing `li` and `ld` in one block's ops
+ *   follows from json0 applying them in order; it has not been tried against the server yet.
  */
 import { readFile } from 'node:fs/promises';
 import { basename, resolve } from 'node:path';
+import { HttpError, NetworkError } from '../http.js';
 import { imageInfo } from '../media.js';
 import type { WebSession } from '../web.js';
 import { check, Docs } from './docs.js';
@@ -274,6 +280,54 @@ interface Prepared {
   images: Map<BlockSpec, ImageFile>;
 }
 
+/** New blocks ready to commit, not yet listed under the page. */
+interface Built {
+  /** The top-level blocks, in order. */
+  ids: string[];
+  changes: Record<string, Dict>;
+  /** Image blocks whose file is uploaded once they exist. */
+  pending: { id: string; file: ImageFile }[];
+}
+
+/** A change to the page's list of top-level blocks. */
+const pageChange = (docToken: string, version: number, ops: Dict[]): Record<string, Dict> => ({
+  [docToken]: { id: docToken, version, payload: { ops } },
+});
+
+const insertOps = (ids: string[], at: number): Dict[] =>
+  ids.map((id, i) => ({ p: ['children', at + i], action: { li: id } }));
+
+/** Takes `ids` out of `children`, from the end so the remaining indexes stay valid. */
+const removeOps = (children: string[], ids: string[]): Dict[] =>
+  children
+    .map((id, i) => ({ id, op: { p: ['children', i], action: { ld: id } } }))
+    .filter(({ id }) => ids.includes(id))
+    .map(({ op }) => op)
+    .reverse();
+
+/**
+ * Replacing a docx's body failed after writing had started. `state` is the document as read back
+ * afterwards: `unchanged` (the old body is there, nothing else), `partial` (the message says how
+ * much of the old and new body it holds), or `unknown` (it could not be read, or the request may
+ * still take effect). `cause` is the original error (AuthExpired, NetworkError, ...).
+ */
+export class OverwriteFailed extends Error {
+  constructor(
+    readonly state: 'unchanged' | 'partial' | 'unknown',
+    situation: string,
+    cause: unknown,
+  ) {
+    const reason = cause instanceof HttpError && cause.reason ? ` (${cause.reason})` : '';
+    super(`${(cause as Error).message}${reason}。${situation}`, { cause });
+  }
+}
+
+/** The request may have reached the server without its answer reaching us. */
+const unanswered = (err: unknown) =>
+  err instanceof NetworkError ||
+  err instanceof SyntaxError ||
+  (err instanceof HttpError && err.status >= 500);
+
 /**
  * Commits block changes (`{block id: {id, version, payload: {ops}}}`) to a docx, or to a slides
  * deck with `path` `/space/api/slide/blocks/user_change`.
@@ -323,11 +377,20 @@ export class DocEditor {
     return { specs, images };
   }
 
-  private async insert(docToken: string, { specs, images }: Prepared): Promise<number> {
-    if (!specs.length) return 0;
+  private async insert(docToken: string, prepared: Prepared): Promise<number> {
+    if (!prepared.specs.length) return 0;
     const page = await this.page(docToken);
-    const author = await this.me();
-    const pending: { id: string; file: ImageFile }[] = [];
+    const { ids, changes, pending } = this.build(docToken, prepared, await this.me());
+    await this.commit(docToken, {
+      ...changes,
+      ...pageChange(docToken, page.version, insertOps(ids, page.children.length)),
+    });
+    if (pending.length) await this.commit(docToken, await this.uploadImages(docToken, pending));
+    return ids.length;
+  }
+
+  private build(docToken: string, { specs, images }: Prepared, author: string): Built {
+    const pending: Built['pending'] = [];
     const changes: Record<string, Dict> = {};
     const put = (id: string, data: Dict) => {
       changes[id] = { id, version: 0, payload: { ops: [{ p: [], action: { oi: data } }] } };
@@ -364,30 +427,23 @@ export class DocEditor {
       put(id, blockData(spec, parent, kids, author));
       return id;
     };
-    const ids = specs.map((s) => create(s, docToken));
-    changes[docToken] = {
-      id: docToken,
-      version: page.version,
-      payload: {
-        ops: ids.map((id, i) => ({
-          p: ['children', page.children.length + i],
-          action: { li: id },
-        })),
-      },
-    };
-    await this.commit(docToken, changes);
-    if (pending.length) {
-      const docs = new Docs(this.web);
-      const tokens: Record<string, Dict> = {};
-      for (const { id, file } of pending) {
-        const uploaded = await docs.upload(file.data, file.name, {
-          mount: { point: 'docx_image', node: id, extra: { drive_route_token: docToken } },
-        });
-        tokens[id] = tokenChange(id, 1, 'image', uploaded.objToken);
-      }
-      await this.commit(docToken, tokens);
+    return { ids: specs.map((s) => create(s, docToken)), changes, pending };
+  }
+
+  /** Uploads images onto their blocks; returns the changes that set the blocks' tokens. */
+  private async uploadImages(
+    docToken: string,
+    pending: Built['pending'],
+  ): Promise<Record<string, Dict>> {
+    const docs = new Docs(this.web);
+    const tokens: Record<string, Dict> = {};
+    for (const { id, file } of pending) {
+      const uploaded = await docs.upload(file.data, file.name, {
+        mount: { point: 'docx_image', node: id, extra: { drive_route_token: docToken } },
+      });
+      tokens[id] = tokenChange(id, 1, 'image', uploaded.objToken);
     }
-    return ids.length;
+    return tokens;
   }
 
   /** Append files as attachments at the end of a docx; returns how many were added. */
@@ -430,24 +486,98 @@ export class DocEditor {
     return blocks.length;
   }
 
-  /** Replace the body of a docx (everything below the title) with Markdown. */
+  /**
+   * Replace the body of a docx (everything below the title) with Markdown; returns how many
+   * top-level blocks were written. The old body is only removed by the commit that completes the new
+   * one; while images upload, the document shows both. Throws OverwriteFailed when it fails after
+   * writing started; errors before that (a missing image, an unreadable document) are thrown as is.
+   */
   async overwrite(docToken: string, markdown: string, o: AppendOptions = {}): Promise<number> {
     const prepared = await this.prepare(markdown, o);
-    const page = await this.page(docToken);
-    if (page.children.length)
+    const { version, children: old } = await this.page(docToken);
+    const { ids, changes, pending } = this.build(docToken, prepared, await this.me());
+    if (!old.length && !ids.length) return 0;
+    let step: 'insert' | 'upload' | 'finish' = pending.length ? 'insert' : 'finish';
+    try {
       await this.commit(docToken, {
-        [docToken]: {
-          id: docToken,
-          version: page.version,
-          // Remove from the end so the remaining indexes stay valid.
-          payload: {
-            ops: page.children
-              .map((id, i) => ({ p: ['children', i], action: { ld: id } }))
-              .reverse(),
-          },
-        },
+        ...changes,
+        ...pageChange(docToken, version, [
+          ...insertOps(ids, old.length),
+          ...(step === 'finish' ? removeOps(old, old) : []),
+        ]),
       });
-    return this.insert(docToken, prepared);
+      if (pending.length) {
+        step = 'upload';
+        const tokens = await this.uploadImages(docToken, pending);
+        const page = await this.page(docToken);
+        // Removing the old body is only safe while the new one is there
+        if (!ids.every((id) => page.children.includes(id)))
+          throw new Error('编辑文档失败: 刚写入的内容不在文档里,可能同时有人在改');
+        const removal = removeOps(page.children, old);
+        step = 'finish';
+        await this.commit(docToken, {
+          ...tokens,
+          ...(removal.length ? pageChange(docToken, page.version, removal) : {}),
+        });
+      }
+    } catch (err) {
+      // With no old body, the page's blocks don't tell whether the image tokens were set
+      const conclusive = step === 'finish' && (old.length > 0 || !pending.length);
+      const late = step !== 'upload' && unanswered(err);
+      await this.settle(docToken, old, ids, { conclusive, late }, err);
+    }
+    return ids.length;
+  }
+
+  /**
+   * After a failed overwrite: reads the document back and takes out new blocks left below an intact
+   * old body. Returns when the replacement turns out to be complete (only its answer was lost;
+   * judged when `conclusive`), else throws OverwriteFailed with the document's state. `late` means
+   * the failed commit may still take effect.
+   */
+  private async settle(
+    docToken: string,
+    old: string[],
+    added: string[],
+    { conclusive, late }: { conclusive: boolean; late: boolean },
+    err: unknown,
+  ): Promise<void> {
+    const look = async () => {
+      const page = await this.page(docToken).catch((e: Error) => {
+        throw new OverwriteFailed(
+          'unknown',
+          `之后没能读回文档(${e.message}),不确定正文现在是什么样,重试前先看一眼`,
+          err,
+        );
+      });
+      const count = (ids: string[]) => ids.filter((id) => page.children.includes(id)).length;
+      return { page, kept: count(old), written: count(added) };
+    };
+    let now = await look();
+    if (conclusive && now.kept === 0 && now.written === added.length) return;
+    if (now.kept === old.length && now.written > 0) {
+      const { version, children } = now.page;
+      try {
+        await this.commit(docToken, pageChange(docToken, version, removeOps(children, added)));
+      } catch {
+        // Reported below from what the document holds
+      }
+      now = await look();
+    }
+    if (now.kept === old.length && now.written === 0)
+      throw late
+        ? new OverwriteFailed(
+            'unknown',
+            '读回时还是原来的正文,但这次提交可能稍后才生效,重试前先看一眼文档',
+            err,
+          )
+        : new OverwriteFailed('unchanged', '文档正文没有变化', err);
+    throw new OverwriteFailed(
+      'partial',
+      `文档已被改动: 原正文还在 ${now.kept}/${old.length} 块,新内容写入了 ${now.written}/${added.length} 块` +
+        (now.kept < old.length ? ',可用 doc history 和 doc revert 恢复' : ''),
+      err,
+    );
   }
 
   /**
