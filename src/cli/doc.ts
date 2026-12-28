@@ -55,9 +55,21 @@ const TYPE_OPTION: Option = {
   default: 'docx',
   help: '给的是裸 token 时它的类型(链接自带类型)',
 };
+const DOCX_ARG = {
+  name: 'doc',
+  help: 'docx 链接(含指向 docx 的知识库链接),或 docx 的 obj_token',
+};
 /** The document a command names: a link (wiki links are resolved to their document) or a token. */
 const ref = (a: Record<string, unknown>): Promise<DocRef> =>
   new Wiki(web()).ref(String(a.doc), String(a.type ?? 'docx') as DocType);
+/**
+ * The token of a docx, for commands that only work on one; any other type (for a wiki link, that of
+ * the document it points at) fails here, before anything is written. rule says what is supported.
+ */
+function docxToken(r: DocRef, rule: string): string {
+  if (r.type !== 'docx') throw new Error(`${rule},这是 ${r.type}`);
+  return r.token;
+}
 const failures = (what: string, total: number, failed: Map<string, string>) => {
   for (const [t, why] of failed) err(`${what} ${t} 失败: ${why}`);
   out(`已${what} ${total - failed.size} 个`);
@@ -550,25 +562,20 @@ async function markdownInput(a: Record<string, unknown>): Promise<string> {
 const imageBase = (a: Record<string, unknown>) =>
   a.file ? { baseDir: dirname(String(a.file)) } : {};
 
-const EDIT_INPUT = {
-  positionals: [
-    DOC_ARG,
-    {
-      name: 'text',
-      nargs: '*' as const,
-      help: 'Markdown 文本(以 - 开头时前面加 --);不给时读 --file 或标准输入',
-    },
-  ],
-  options: [{ name: 'file', kind: 'string' as const, help: '从这个 Markdown 文件读' }],
+const TEXT_ARG = {
+  name: 'text',
+  nargs: '*' as const,
+  help: 'Markdown 文本(以 - 开头时前面加 --);不给时读 --file 或标准输入',
 };
+const FILE_OPTION: Option = { name: 'file', kind: 'string', help: '从这个 Markdown 文件读' };
 
 const append: Command = {
   name: 'append',
   help: '在 docx 末尾追加 Markdown(标题、段落、列表、待办、引用、代码、分割线、表格、单独成行的图片、行内样式和链接);给思维笔记追加 Markdown 大纲作为主题',
   access: 'doc.append',
-  ...EDIT_INPUT,
+  positionals: [DOC_ARG, TEXT_ARG],
   options: [
-    ...EDIT_INPUT.options,
+    FILE_OPTION,
     TYPE_OPTION,
     {
       name: 'under',
@@ -588,8 +595,9 @@ const append: Command = {
         out(`已追加 ${n} 个主题`);
         return 0;
       }
+      const token = docxToken(r, '追加只支持 docx 和思维笔记');
       if (a.under !== undefined) throw new Error('--under 只用于思维笔记');
-      const n = await new DocEditor(web()).append(r.token, await markdownInput(a), imageBase(a));
+      const n = await new DocEditor(web()).append(token, await markdownInput(a), imageBase(a));
       out(`已追加 ${n} 块`);
       return 0;
     }),
@@ -607,7 +615,8 @@ const attach: Command = {
         if (!existsSync(p) || !statSync(p).isFile()) throw new Error(`不是文件: ${p}`);
         return { data: new Uint8Array(readFileSync(p)), name: basename(p) };
       });
-      const n = await new DocEditor(web()).attach((await ref(a)).token, files);
+      const token = docxToken(await ref(a), '加附件只支持 docx');
+      const n = await new DocEditor(web()).attach(token, files);
       out(`已添加 ${n} 个附件`);
       return 0;
     }),
@@ -764,11 +773,12 @@ const writeDoc: Command = {
   name: 'write',
   help: '用 Markdown 替换 docx 的正文(标题保留)',
   access: 'doc.write',
-  ...EDIT_INPUT,
+  positionals: [DOCX_ARG, TEXT_ARG],
+  options: [FILE_OPTION],
   run: (a) =>
     guarded(async () => {
-      const r = await ref(a);
-      const n = await new DocEditor(web()).overwrite(r.token, await markdownInput(a), imageBase(a));
+      const token = docxToken(await ref(a), '替换正文只支持 docx');
+      const n = await new DocEditor(web()).overwrite(token, await markdownInput(a), imageBase(a));
       out(`已写入 ${n} 块`);
       return 0;
     }),
@@ -817,11 +827,8 @@ const fetch: Command = {
 };
 
 /** The docx a history command names; other types have no history API here. */
-const docxRef = async (a: Record<string, unknown>): Promise<string> => {
-  const r = await ref(a);
-  if (r.type !== 'docx') throw new Error(`历史记录只支持 docx,这是 ${r.type}`);
-  return r.token;
-};
+const docxRef = async (a: Record<string, unknown>): Promise<string> =>
+  docxToken(await ref(a), '历史记录只支持 docx');
 const VERSION_ARG = { name: 'version', help: '历史记录的版本号(见 history)' };
 const KIND_TEXT: Record<DocVersion['kind'], string> = {
   created: '新建',
