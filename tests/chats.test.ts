@@ -63,6 +63,48 @@ describe('会话列表与群信息', () => {
   });
 });
 
+describe('查已有的私聊', () => {
+  const PEER = '7100000000000000001';
+  const DM = '7200000000000000001';
+  /** Fake gateway: user search answers with these hits, the existence check with this reply. */
+  const lookup = (hits: { id: string; chatId?: string }[], check: Dict) => {
+    const c = newClient();
+    Object.assign(c.auth, { region: { locale: 'zh_CN' } });
+    c.api = async (type, data) => {
+      strictRequest(String(type), data as Dict);
+      return type === 'usearch.UniversalSearchRequest'
+        ? { results: hits.map((m) => ({ id: m.id, type: 1, resultMeta: { userMeta: m } })) }
+        : check;
+    };
+    return c.findDirectChat(PEER);
+  };
+
+  const NONE = { exists: { [PEER]: false } };
+
+  test('人员搜索带出私聊就用它；搜不到的（如机器人）再按 id 查；服务端说没有才是 null', async () => {
+    expect(await lookup([{ id: PEER, chatId: DM }], {})).toBe(DM);
+    expect(await lookup([], { exists: { [PEER]: true }, chatterChatMap: { [PEER]: DM } })).toBe(DM);
+    expect(await lookup([{ id: PEER, chatId: '' }], NONE)).toBeNull();
+  });
+
+  test('搜索结果或查询结果是别人的私聊时不采用', async () => {
+    const other = '7100000000000000002';
+    const check = { exists: { ...NONE.exists, [other]: true }, chatterChatMap: { [other]: DM } };
+    expect(await lookup([{ id: other, chatId: DM }], check)).toBeNull();
+  });
+
+  test('服务端没说清有没有会话时抛错，不当成没有', async () => {
+    // Taking these for "no chat" would tell people to start a chat that may already exist
+    for (const check of [
+      { exists: { [PEER]: true } },
+      { exists: { [PEER]: true }, chatterChatMap: { [PEER]: '' } },
+      { exists: { '7100000000000000002': false } },
+      {},
+    ])
+      await expect(lookup([{ id: PEER, chatId: '' }], check)).rejects.toBeInstanceOf(Error);
+  });
+});
+
 describe('群设置与会话标签', () => {
   const recorder = (reply: (type: string, data: Dict) => Dict = () => ({})) => {
     const c = newClient();

@@ -48,11 +48,10 @@ larkx-cli users <user_id>    # that user_id's name, to tell the user whose accou
    account restricted.
 5. To guard a run against writing by mistake, allow only reads:
    `LARKX_DENY='*' LARKX_ALLOW=local,query larkx-cli unread`. This has no effect when the account has its
-   own saved rules (see [references/setup.md](references/setup.md#command-permissions)), and it does not
-   stop the two reads in rule 6 from creating a chat.
-6. `history user:<user_id>` and `self-chat` **create the chat when there is none yet**. Confirm first, or
-   look for an existing one: `larkx-cli chat-list --type p2p --limit 200 --json`, where `peerId` is the
-   other person's user id (the account's own for the self chat), then use its `chatId`.
+   own saved rules (see [references/setup.md](references/setup.md#command-permissions)).
+6. `history user:<user_id>` and `self-chat` only find a chat that exists. Both of these exit 1:
+   `还没有会话` / `还没有与自己的会话` means there is none; `查找私聊失败: …` means the lookup itself failed,
+   so the chat may well exist. Report which one it was; do not send something just to create the chat.
 
 ## Common reads
 
@@ -84,7 +83,8 @@ larkx-cli task create '写周报' --due '2026-11-20 18:00'
 ```
 
 To try a message out without anyone else seeing it, send it to the person's own chat, which is created if
-there is none: `larkx-cli send "$(larkx-cli self-chat)" '测试'` (still a write, still confirm).
+there is none: `larkx-cli send user:<their own user_id> '测试'` (`auth check` prints the user_id; still a
+write, still confirm).
 
 `larkx-cli listen` is a write as well: by default it marks everything it receives as read, which senders
 can see. `listen --agent` replies to people automatically. See

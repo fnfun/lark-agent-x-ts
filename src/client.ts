@@ -1395,6 +1395,29 @@ export class LarkClient {
     return id;
   }
 
+  /**
+   * The existing direct chat with a user or bot (with my own id, the self chat); null only when the
+   * server says there is none, and throws when its answer leaves that open. Only reads: unlike
+   * directChat, it never creates the chat.
+   */
+  async findDirectChat(userId: string): Promise<string | null> {
+    // A hit in user search carries the direct chat; the existence check covers what user search
+    // leaves out, such as bots
+    const hits = await this.searchUsers('', { userIds: [userId], limit: 1 });
+    const chatId = hits.find((h) => h.userId === userId)?.chatId;
+    if (chatId) return chatId;
+    const resp = await this.api('chats.CheckP2PChatsExistByUserRequest', { chatterIds: [userId] });
+    const found = ((resp.chatterChatMap ?? {}) as Record<string, string>)[userId];
+    if (found) return found;
+    const exists = ((resp.exists ?? {}) as Record<string, boolean>)[userId];
+    if (exists === false) return null;
+    throw new Error(
+      exists
+        ? `与 ${userId} 的会话存在,但服务端没有返回会话 id`
+        : `服务端没有说明与 ${userId} 的会话是否存在`,
+    );
+  }
+
   async createChat(userId: string): Promise<string | null> {
     return decodePutChatResponse(
       await this.gatewayPost(buildCreateChatPacket(userId, longRequestId())),
@@ -2627,7 +2650,6 @@ const METHOD_PERMISSIONS: {
   forwardMessage: 'forward',
   forwardThread: 'forward',
   search: 'search',
-  createChat: 'search',
   getGroupName: 'search',
   getChatInfo: 'search',
   isThreadChat: 'search',
@@ -2651,10 +2673,13 @@ const METHOD_PERMISSIONS: {
   deleteFeedGroup: 'tags.edit',
   addToFeedGroup: 'tags.edit',
   removeFromFeedGroup: 'tags.edit',
-  directChat: 'search',
+  // Creating a direct chat is part of sending the first message, never a read
+  createChat: 'send',
+  directChat: 'send',
+  selfChat: 'send',
+  findDirectChat: 'chat-list',
   messageLink: 'message-link',
   messageLinkIds: 'get',
-  selfChat: 'self-chat',
   getUserName: 'users',
   userNames: 'users',
   chatMembers: 'members',

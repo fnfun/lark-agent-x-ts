@@ -13,10 +13,10 @@
 ## Ids
 
 Users, chats and messages have numeric ids. In `send`, `send-*`, `schedule` and `history`, a chat id can be
-written `user:<user_id>`, meaning the direct chat with that person. **The chat is created if there is none**,
-even by `history`, and a read-only permission rule does not prevent it. To read without that side effect,
-find the existing chat with `larkx-cli chat-list --type p2p --limit 200 --json` (`peerId` is the other
-person's user id) and use its `chatId`; if it is not there, confirm before using `user:<user_id>`.
+written `user:<user_id>`, meaning the direct chat with that person. Sending creates the chat if there is
+none; `history` only reads one that exists. It exits 1 with `与 <user_id> 还没有会话…` when there is none, and
+with `查找私聊失败: …` when the lookup failed (network, server error, unclear answer): that does not mean there
+is no chat, so retry later or look in `chat-list --type p2p` (`peerId` is the other person's user id).
 A thread is named by its root message's id (`anchor` in message JSON, when `scope` is `topic`).
 
 ## Reads
@@ -39,7 +39,7 @@ A thread is named by its root message's id (`anchor` in message JSON, when `scop
 | Pending scheduled messages | `scheduled <chat_id>` |
 | Translate | `translate <text> --to en` (default `zh`), `translate --msg <msg_id...>` |
 | Link to messages | `message-link <chat_id> <msg_id...>` |
-| My own chat | `self-chat`; **creates it if there is none**, so confirm first, or find it in `chat-list` (`peerId` is the account's own user id) |
+| My own chat | `self-chat`; exits 1 with `还没有与自己的会话…` when there is none yet (sending to `user:<own user_id>` creates it), or with `查找私聊失败: …` when the lookup failed |
 
 Prefix each with `larkx-cli`. Most take `--json`; `history`, `get`, `thread`, `unread` and `read-status`
 take `--names` to show people by name.

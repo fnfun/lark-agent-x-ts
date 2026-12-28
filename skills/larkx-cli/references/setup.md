@@ -105,8 +105,6 @@ LARKX_DENY='*' LARKX_ALLOW=local,query larkx-cli unread          # reads only
 LARKX_DENY=manage,destroy,recall larkx-cli task list             # everything except these
 ```
 
-`history user:<user_id>` and `self-chat` count as `query`, yet create the chat when there is none, so a
-read-only rule does not stop that. See [messages.md](messages.md#ids).
 
 The most specific rule wins (`group.rename`, then `group`, then its permission group, then `*`), and deny
 wins at the same level. Names must be ones `larkx-cli permissions` lists; an unknown name makes every
