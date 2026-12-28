@@ -53,6 +53,9 @@ export function larkType(name: string): DescMessage {
   return t;
 }
 
+/** Where people can look up request type names: the compiled binary comes without the source. */
+export const CMD_MAP_URL = 'https://github.com/fnfun/lark-agent-x-ts/blob/main/assets/cmd_map.json';
+
 interface CmdEntry {
   cmd: number;
   resp?: string;
@@ -92,7 +95,8 @@ export function resolveCmd(typeOrCmd: string | number): ResolvedCmd {
     return { cmd, req: null, resp };
   }
   const entry = cmds().by_req[typeOrCmd];
-  if (!entry) throw new Error(`cmd 映射里没有 ${typeOrCmd}(查 docs/cmd_table.md 确认名字)`);
+  if (!entry)
+    throw new Error(`cmd 映射里没有 ${typeOrCmd}(名字区分大小写,全部名字见 ${CMD_MAP_URL})`);
   return {
     cmd: entry.cmd,
     req: entry.push ? null : larkType(typeOrCmd),

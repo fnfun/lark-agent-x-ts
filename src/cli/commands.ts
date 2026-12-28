@@ -39,6 +39,7 @@ import {
   richTextImageKeys,
 } from '../proto/decoders.js';
 import { type Dict, parseJsonKeepingBigInts } from '../proto/dict.js';
+import { CMD_MAP_URL } from '../proto/registry.js';
 import { getRegion, REGIONS, type Region, urls } from '../region.js';
 import { Storage } from '../storage/index.js';
 import { head, preview } from '../text.js';
@@ -1240,10 +1241,13 @@ const web: Command = {
 
 const api: Command = {
   name: 'api',
-  help: '调任意网关接口(类型名见 docs/cmd_table.md)',
+  help: '调任意网关接口(请求类型名的查法见 larkx-cli api -h)',
   access: 'api',
   positionals: [
-    { name: 'type', help: 'proto 请求类型名(如 chats.PullChatsByIdsRequest)或 cmd 数字' },
+    {
+      name: 'type',
+      help: `proto 请求类型名(如 chats.PullChatsByIdsRequest)或 cmd 数字;全部名字见 ${CMD_MAP_URL}`,
+    },
     { name: 'json_body', nargs: '?', help: '请求字段 JSON' },
   ],
   async run(a) {
