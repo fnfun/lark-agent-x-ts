@@ -21,6 +21,7 @@
  */
 import type { LarkAuth } from './auth.js';
 import { AuthExpired } from './auth.js';
+import { cliCommand } from './config.js';
 import { CookieJar, HttpError, USER_AGENT } from './http.js';
 
 /** Entry page whose visit sets the cookies an API path needs, by path prefix. */
@@ -123,8 +124,7 @@ export class WebSession {
       headers: { ...headers, ...(o.headers ?? {}) },
       ...(body === undefined ? {} : { body }),
     });
-    if (new URL(res.url).pathname.startsWith(LOGIN_PATH))
-      throw new AuthExpired('网页登录态已失效,请重新登录(larkx-cli auth qr)');
+    if (new URL(res.url).pathname.startsWith(LOGIN_PATH)) throw expired();
     if (!res.ok) throw new HttpError(res.status, res.statusText, res.url, await reason(res));
     return res;
   }
@@ -138,8 +138,7 @@ export class WebSession {
     const res = await this.request(method, path, o);
     const body = (await res.json()) as unknown;
     const b = body as { code?: unknown; msg?: unknown } | null;
-    if (b && b.code === 5 && /login/i.test(String(b.msg ?? '')))
-      throw new AuthExpired('网页登录态已失效,请重新登录(larkx-cli auth qr)');
+    if (b && b.code === 5 && /login/i.test(String(b.msg ?? ''))) throw expired();
     return body;
   }
 
@@ -152,12 +151,13 @@ export class WebSession {
   private async page(url: string): Promise<Response> {
     const res = await this.jar.fetch(url, { headers: { 'user-agent': USER_AGENT } });
     await res.arrayBuffer();
-    if (new URL(res.url).pathname.startsWith(LOGIN_PATH))
-      throw new AuthExpired('网页登录态已失效,请重新登录(larkx-cli auth qr)');
+    if (new URL(res.url).pathname.startsWith(LOGIN_PATH)) throw expired();
     if (!res.ok) throw new HttpError(res.status, res.statusText, res.url, '');
     return res;
   }
 }
+
+const expired = () => new AuthExpired(`网页登录态已失效,请重新登录(${cliCommand()} auth qr)`);
 
 async function reason(res: Response): Promise<string> {
   try {

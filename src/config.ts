@@ -38,6 +38,15 @@ export function currentAccount(): string {
   return fromEnv ? checkAccountName(fromEnv) : rememberedAccount();
 }
 
+/**
+ * How to run larkx-cli as the account in effect, for commands suggested to the user: without the
+ * name, a suggested login would replace the default account's.
+ */
+export function cliCommand(): string {
+  const account = currentAccount();
+  return account === DEFAULT_ACCOUNT ? 'larkx-cli' : `larkx-cli --account ${account}`;
+}
+
 /** The account remembered by `larkx-cli account use`, ignoring `LARKX_ACCOUNT`. */
 export function rememberedAccount(): string {
   let saved = '';
