@@ -179,7 +179,7 @@
 - 电子表格也能设置数字格式（`style --format`）和合并单元格（`larkx-cli sheet merge`，`--undo` 取消），2026-11-11 起两个账号实测。
 - 电子表格也能读写 CSV（`sheet read --csv`、`sheet append --csv <文件|->`，2026-11-13 起，两个账号，含引号里的逗号、引号与换行的往返实测）；CSV 文件用 `doc import` 成为新表格。
 - 电子表格也能设置边框（`style --border all|outer|none`、`--border-color`；2026-11-13 起两个账号实测，在网页和导出的 .xlsx 里都核对过）：样式动作可以逐条边单独设置 `borderTop` / `borderRight` / `borderBottom` / `borderLeft`，不会动单元格的其他格式。（网页自己设边框用的动作 74 会重写整套样式元组。）
-- 文档，两个账号都实测完成：`larkx-cli doc append/write` 与库的 `DocEditor`，可以往 docx 末尾追加 Markdown 或替换正文。提交走 `POST /space/api/docx/blocks/user_change`，按块的 json0 风格操作（新块 `oi`，父块 `children` 上 `li`/`ld`）；操作格式取自 docx 编辑器代码而非网页观察，用"Markdown 写进去再读回来"在服务端核对。细节写在 `src/domains/doc-edit.ts` 文件头。
+- 文档，两个账号都实测完成：`larkx-cli doc append/write` 与库的 `DocEditor`，可以往 docx 末尾追加 Markdown 或替换正文。提交走 `POST /space/api/docx/blocks/user_change`，按块的 json0 风格操作（新块 `oi`，父块 `children` 上 `li`/`ld`）；操作格式取自 docx 编辑器代码而非网页观察，用"Markdown 写进去再读回来"在服务端核对。细节写在 `src/domains/doc-edit.ts` 文件头。2026-12-28 起 `doc write` 用一次提交插入新正文并删除旧正文（带图片时，旧正文在写回图片 token 的那次提交里删除）；这一改动目前只在假服务端上跑过，还没在测试账号上实测。
 - 文档还能原地查找替换（`larkx-cli doc replace`）：块的文本操作整段替换带属性的文字，每个字保留原有属性；多行文字按服务端校验的 Etherpad 换行规则编码。
 - 文档历史记录，两个账号都实测完成（2026-11-11）：`larkx-cli doc history/history-fetch/revert` 与库的 `DocHistory`，列出 docx 的历史记录、读某条记录时的内容、还原到某条记录。接口是在飞书账号的无头浏览器里观察网页的历史记录面板得到的，再用 HTTP 重放验证；细节写在 `src/domains/doc-history.ts` 文件头。
 - 文档附件，两个账号都实测完成（2026-11-11）：`larkx-cli doc attach` 与 `DocEditor.attach`。块结构（`view_type: "Preview"` 的 `view` 块里放一个 `file` 块）是在飞书账号的无头浏览器里观察网页插入文件得到的；网页里能正常预览附件。

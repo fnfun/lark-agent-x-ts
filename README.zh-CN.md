@@ -195,6 +195,7 @@ await guarded.recallMessage('<msg_id>').catch((e) => e instanceof PermissionDeni
 - 每个公开方法归到一个同名的权限项上（按最接近的命令归类，如 `addMembers` → `group.add`、`sendMessage` 按内容归到 `send` / `send-image` / `send-file` / `send-video` / `send-audio`、`api` 与 `gatewayPost` → `api`），不允许时抛 `PermissionDenied`（带 `permission`、`group`、`rule`）。
 - 只检查调用方直接调的那一层：方法内部再调其他方法（如发送时内部调网关）不再检查；传给方法的回调（如长连接的 `onMessage`）不算在内，回调里的调用照常检查。
 - 独立函数 `uploadImage`、`uploadFile`、`downloadMessageResource`、`listFolder`、`unpackArchive`（客户端的 `listFolder(msgId)` 用的就是它们）、`parseCsv` / `toCsv`（RFC 4180，配合 `Sheets.read` 的行）、`unifiedDiff` / `diffLines`，以及 `WebSession`（网页应用接口：`new WebSession(auth).json('GET', '/space/api/user/')`）和基于它的 `Docs`、`DocComments`、`DocPermissions`、`DocEditor`、`DocHistory`、`MindnoteEditor`、`SlidesEditor`、`WhiteboardEditor`、`Wiki`、`Base`、`Sheets`（`new Docs(new WebSession(auth))`）不经过客户端，不受权限控制。
+- `DocEditor.overwrite` 只在写完新正文的那次提交里删旧正文。开始写入之后失败时会读回文档，抛出 `OverwriteFailed`：`state` 为 `unchanged`（正文没变）、`partial`（部分写入，错误信息里写明新旧正文各有多少块）或 `unknown`（没能读回，或请求可能稍后才生效），`cause` 是原始错误。`larkx-cli doc write` 输出同样的信息。
 - 基于客户端构造的领域对象（`new Tasks(client)`、`new Calendar(client)`）沿用它的权限设置：每个方法按 `task.<动作>` / `cal.<动作>` 检查，内部发出的网关调用不再按 `api` 检查。
 - `PERMISSIONS`、`GROUPS`、`decide`、`loadRules`、`saveAccountRules` 也一并导出，可用来做自己的权限界面。
 

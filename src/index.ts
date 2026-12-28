@@ -79,6 +79,7 @@ export {
   DocEditor,
   type ImageFile,
   type MediaPlacement,
+  OverwriteFailed,
 } from './domains/doc-edit.js';
 export { DocHistory, type DocVersion } from './domains/doc-history.js';
 export {

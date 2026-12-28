@@ -3,6 +3,7 @@ import {
   DocEditor,
   type MediaPlacement,
   newBlockId,
+  OverwriteFailed,
   operationId,
 } from '../src/domains/doc-edit.js';
 import { docxToMarkdown } from '../src/domains/docx-markdown.js';
@@ -12,6 +13,7 @@ import {
   parseMarkdown,
   replaceAttributed,
 } from '../src/domains/markdown-docx.js';
+import { NetworkError } from '../src/http.js';
 import type { WebRequest, WebSession } from '../src/web.js';
 
 type Dict = Record<string, unknown>;
@@ -116,7 +118,7 @@ describe('Markdown 写入文档', () => {
     expect(newBlockId(scrambled)).toMatch(/^doxlg[0-9A-Za-z]{22}$/);
   });
 
-  test('追加：新块版本 0、子块挂在父块下；根块在原有子块之后依次插入。覆盖：先从后往前删光再追加', async () => {
+  test('追加：新块版本 0、子块挂在父块下；根块在原有子块之后依次插入', async () => {
     const commits: Dict[] = [];
     const web = {
       json: async (_m: string, path: string, o: WebRequest = {}) => {
@@ -150,16 +152,6 @@ describe('Markdown 写入文档', () => {
       parent_id: string;
     };
     expect(child.parent_id).toBe(String(added[0]?.[1]));
-
-    commits.length = 0;
-    await editor.overwrite('D', '新');
-    const removal = (
-      commits[0] as Record<string, { payload: { ops: { p: unknown[]; action: Dict }[] } }>
-    ).D?.payload.ops;
-    expect(removal?.map((o) => [o.p[1], o.action.ld])).toEqual([
-      [1, 'x2'],
-      [0, 'x1'],
-    ]);
   });
 
   test('多行文字按服务端规则编码：同属性的一段在最后一个换行处切开，前半带 |换行数', () => {
@@ -348,9 +340,14 @@ describe('Markdown 写入文档', () => {
 /**
  * A fake server holding a document's block map: commits apply their ops (new blocks, children
  * inserts and removals, text and token changes, each change bumping the block's version) and uploads
- * answer a token per file name, so a test can read the document back as Markdown.
+ * answer a token per file name, so a test can read the document back as Markdown. `fault` makes the
+ * n-th commit (from 1) fail: refused, lost on the way there, or applied with its answer lost.
  */
-function fakeDocServer(map: Record<string, { version: number; data: Dict }>, failUpload = '') {
+function fakeDocServer(
+  map: Record<string, { version: number; data: Dict }>,
+  failUpload = '',
+  fault: (n: number) => 'refused' | 'lost' | 'answer-lost' | undefined = () => undefined,
+) {
   const commits: Dict[] = [];
   const web = {
     origin: async () => 'https://tenant.feishu.cn',
@@ -368,13 +365,16 @@ function fakeDocServer(map: Record<string, { version: number; data: Dict }>, fai
       }
       const changeMap = (o.json as { change_map: Record<string, Dict> }).change_map;
       commits.push(changeMap);
+      const failure = fault(commits.length);
+      if (failure === 'refused') return { code: 1, msg: 'invalid param' };
+      if (failure === 'lost') throw new NetworkError('网络请求失败');
       for (const [id, change] of Object.entries(changeMap)) {
         const c = change as { version: number; payload: { ops: { p: unknown[]; action: Dict }[] } };
         const known = map[id];
         if (known && known.version !== c.version) throw new Error(`${id} 版本不对`);
         for (const op of c.payload.ops) {
           const [field, key] = op.p as [string?, (string | number)?];
-          if (field === undefined) map[id] = { version: 0, data: op.action.oi as Dict };
+          if (field === undefined) map[id] = { version: 1, data: op.action.oi as Dict };
           else {
             const data = (map[id] as { data: Dict }).data;
             if (field === 'children') {
@@ -388,6 +388,7 @@ function fakeDocServer(map: Record<string, { version: number; data: Dict }>, fai
         }
         if (known) known.version++;
       }
+      if (failure === 'answer-lost') throw new NetworkError('网络请求失败');
       return { code: 0, data: { type: 'ACCEPT_COMMIT' } };
     },
   } as unknown as WebSession;
@@ -472,5 +473,111 @@ describe('把图片与附件放回占位处', () => {
     expect(md).toContain('| b.png<br>设计稿说明 |');
     expect(md).not.toContain('![](');
     expect(md).toContain('[录屏.mp4](tok-录屏.mp4)');
+  });
+});
+
+describe('整篇替换中途失败', () => {
+  // A 3×2 PNG header is enough for the size
+  const png = new Uint8Array(33);
+  png.set([
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0, 0, 0, 13, 0x49, 0x48, 0x44, 0x52, 0, 0, 0, 3,
+    0, 0, 0, 2,
+  ]);
+  const text = (s: string) => ({
+    version: 3,
+    data: {
+      type: 'text',
+      parent_id: 'D',
+      children: [],
+      text: attributedText([{ text: s }], 'u1'),
+    } as Dict,
+  });
+  const ORIGINAL = '# 标题\n\n原文一\n\n原文二\n';
+  const BODIES = {
+    纯文字: { markdown: '新一\n\n新二', result: '# 标题\n\n新一\n\n新二\n' },
+    带图片: { markdown: '新一\n\n![](a.png)', result: '# 标题\n\n新一\n\n![](tok-a.png)\n' },
+  };
+
+  /** Replaces a two-paragraph document's body; returns the failure, if any, and the document after. */
+  async function overwrite(
+    markdown: string,
+    fault: Parameters<typeof fakeDocServer>[2],
+    o: { failUpload?: string; unreadable?: boolean } = {},
+  ) {
+    const map: Record<string, { version: number; data: Dict }> = {
+      D: {
+        version: 5,
+        data: {
+          type: 'page',
+          text: attributedText([{ text: '标题' }], 'u1'),
+          children: ['a', 'b'],
+        },
+      },
+      a: text('原文一'),
+      b: text('原文二'),
+    };
+    const { web, commits } = fakeDocServer(map, o.failUpload, fault);
+    const json = web.json.bind(web);
+    web.json = async (method, path, req) => {
+      if (o.unreadable && commits.length && path.endsWith('client_vars'))
+        throw new NetworkError('读不到');
+      return json(method, path, req);
+    };
+    const failure = await new DocEditor(web)
+      .overwrite('D', markdown, { loadImage: async (src) => ({ data: png, name: src }) })
+      .then(
+        () => undefined,
+        (e: OverwriteFailed) => e,
+      );
+    return { failure, after: docxToMarkdown(map, 'D').markdown, commits: commits.length };
+  }
+
+  test.each(Object.entries(BODIES))(
+    '%s：任何一次提交被拒绝，原文都完整保留并报告没有变化；都通过时换成新内容',
+    async (_name, { markdown, result }) => {
+      const clean = await overwrite(markdown, () => undefined);
+      expect(clean.failure).toBeUndefined();
+      expect(clean.after).toBe(result);
+      for (let refused = 1; refused <= clean.commits; refused++) {
+        const r = await overwrite(markdown, (n) => (n === refused ? 'refused' : undefined));
+        expect(r.after).toBe(ORIGINAL);
+        expect(r.failure).toBeInstanceOf(OverwriteFailed);
+        expect(r.failure?.state).toBe('unchanged');
+        expect(r.failure?.message).toContain('invalid param');
+      }
+    },
+  );
+
+  test('图片传不上：原文完整保留，不留下半份新内容', async () => {
+    const r = await overwrite(BODIES.带图片.markdown, () => undefined, { failUpload: 'a.png' });
+    expect(r.after).toBe(ORIGINAL);
+    expect(r.failure?.state).toBe('unchanged');
+  });
+
+  test('图片传不上、新内容又撤不掉：原文还在，报告为部分写入而不是没有变化', async () => {
+    const r = await overwrite(BODIES.带图片.markdown, (n) => (n > 1 ? 'refused' : undefined), {
+      failUpload: 'a.png',
+    });
+    expect(r.after).toContain('原文一\n\n原文二');
+    expect(r.after).toContain('新一');
+    expect(r.failure?.state).toBe('partial');
+  });
+
+  test('提交已生效、只是没收到回应：读回确认后按成功返回', async () => {
+    for (const { markdown, result } of Object.values(BODIES)) {
+      const total = (await overwrite(markdown, () => undefined)).commits;
+      const r = await overwrite(markdown, (n) => (n === total ? 'answer-lost' : undefined));
+      expect(r.failure).toBeUndefined();
+      expect(r.after).toBe(result);
+    }
+  });
+
+  test('没收到回应且读回还是原文，或读不回文档：报告状态不确定，保留原始错误', async () => {
+    const lost = await overwrite(BODIES.纯文字.markdown, () => 'lost');
+    expect(lost.after).toBe(ORIGINAL);
+    expect(lost.failure?.state).toBe('unknown');
+    expect(lost.failure?.cause).toBeInstanceOf(NetworkError);
+    const unread = await overwrite(BODIES.纯文字.markdown, () => 'refused', { unreadable: true });
+    expect(unread.failure?.state).toBe('unknown');
   });
 });
