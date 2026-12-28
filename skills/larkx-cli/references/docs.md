@@ -76,6 +76,8 @@ the document.
   old version back.
 - If `doc write` fails midway, the error says what the document now holds. Read it back with `doc fetch`
   before trying again.
+- `write` and `attach` take only a docx, `append` a docx or a mindnote. A link to anything else, including a
+  wiki link to it, is refused before anything is written. The type of a bare token is not checked.
 - `append` and `write` wait for standard input when given neither text nor `--file`. Use `--file`.
 - Image paths in Markdown are relative to the `--file`; each image must be on a line of its own.
 - After a write, check the result with `doc fetch`. `doc history` shows recent edits only some minutes later.
